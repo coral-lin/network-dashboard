@@ -1,0 +1,33 @@
+
+# 預設排除所有檔案
+*
+
+# 保留 Git 忽略設定
+!.gitignore
+
+# 網站首頁
+!index.html
+!styles.css
+!script.js
+
+# Logo
+!assets/
+assets/*
+!assets/logo.png
+
+# JavaScript 程式
+!js/
+js/*
+
+!js/config/
+js/config/*
+!js/config/public-data-config.js
+
+!js/services/
+js/services/*
+!js/services/dashboard-service.js
+!js/services/github-status-adapter.js
+
+!js/components/
+js/components/*
+!js/components/render-dashboard.js

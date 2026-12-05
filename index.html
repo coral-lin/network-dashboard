@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172c2d">
+    <meta name="description" content="公開網路服務狀態與 GitHub Status 資訊儀表板。">
+    <title>Network Dashboard｜Public Network Intelligence</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./script.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳至主要內容</a>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="./" aria-label="Network Dashboard 首頁">
+          <img class="brand-logo" src="./assets/logo.png" alt="">
+          <span class="brand-copy">
+            <span class="brand-kicker">PUBLIC STATUS</span>
+            <span class="brand-name">Network Dashboard</span>
+          </span>
+        </a>
+        <div class="header-meta">
+          <span class="public-badge"><span class="status-dot"></span>公開資訊</span>
+          <span class="header-caption">Public Network Intelligence</span>
+        </div>
+      </header>
+
+      <main id="main-content">
+        <section class="intro-section" aria-labelledby="page-title">
+          <div class="intro-copy">
+            <p class="eyebrow">NETWORK OVERVIEW</p>
+            <h1 id="page-title">Public Network Intelligence</h1>
+            <p class="intro-description">以公開資料掌握資料來源、GitHub 服務與重大事件狀態。</p>
+          </div>
+          <div class="intro-actions">
+            <div class="clock-block">
+              <time id="browser-clock" class="browser-clock">—</time>
+              <span>Asia/Taipei</span>
+            </div>
+            <button id="refresh-button" class="refresh-button" type="button">
+              <span aria-hidden="true">↻</span> 重新整理
+            </button>
+          </div>
+        </section>
+
+        <div id="dashboard-message" class="dashboard-message" role="status" aria-live="polite"></div>
+        <div id="dashboard-error" class="dashboard-error" role="alert" hidden>
+          <p>目前無法載入監控資料，請稍後重試。</p>
+          <button class="text-button" type="button" data-retry>重新載入</button>
+        </div>
+
+        <section class="summary-grid" aria-label="網路概況摘要">
+          <article class="summary-card summary-card-primary">
+            <div class="card-heading"><span>整體狀態</span><span class="metric-icon" aria-hidden="true">◎</span></div>
+            <p class="summary-value"><span id="overall-status">未知</span></p>
+            <p id="summary-generated-at" class="summary-note">摘要時間：無資料</p>
+          </article>
+          <article class="summary-card">
+            <div class="card-heading"><span>資料來源</span><span class="metric-icon" aria-hidden="true">⌁</span></div>
+            <p class="summary-value"><span id="source-count">—</span><span class="summary-unit">個</span></p>
+            <p id="source-count-note" class="summary-note">來源資料統計</p>
+          </article>
+          <article class="summary-card">
+            <div class="card-heading"><span>服務狀態</span><span class="metric-icon" aria-hidden="true">◌</span></div>
+            <p class="summary-value"><span id="healthy-service-count">—</span><span class="summary-unit">正常</span></p>
+            <p id="service-count-note" class="summary-note">正常／異常服務數量</p>
+          </article>
+          <article class="summary-card">
+            <div class="card-heading"><span>待處理事件</span><span class="metric-icon" aria-hidden="true">!</span></div>
+            <p class="summary-value"><span id="major-event-count">—</span><span class="summary-unit">件</span></p>
+            <p class="summary-note">重大事件數量</p>
+          </article>
+        </section>
+
+        <section class="content-grid" aria-label="監控明細">
+          <article class="panel sources-panel" aria-labelledby="sources-title">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">PUBLIC SOURCES</p>
+                <h2 id="sources-title">資料來源狀態</h2>
+              </div>
+            </div>
+            <div id="source-list" class="source-list" aria-live="polite"></div>
+          </article>
+
+          <article class="panel services-panel" aria-labelledby="services-title">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">PUBLIC SERVICES</p>
+                <h2 id="services-title">GitHub Status Services</h2>
+              </div>
+            </div>
+            <ul id="service-list" class="service-list" aria-live="polite"></ul>
+          </article>
+        </section>
+
+        <section class="panel events-panel" aria-labelledby="incidents-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">INCIDENTS</p>
+              <h2 id="incidents-title">事件</h2>
+            </div>
+            <span class="section-caption">依建立時間由新到舊排序</span>
+          </div>
+          <ol id="incident-list" class="incident-list" aria-live="polite"></ol>
+        </section>
+
+        <section class="panel events-panel" aria-labelledby="events-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">INCIDENT UPDATES</p>
+              <h2 id="events-title">事件更新紀錄</h2>
+            </div>
+            <span class="section-caption">依更新時間由新到舊排序</span>
+          </div>
+          <ol id="incident-update-list" class="incident-update-list" aria-live="polite"></ol>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <div>
+          <p class="footer-title">Network Dashboard</p>
+          <p>第一階段公開網路服務資訊；資料來源與收集狀態會另行標示。</p>
+        </div>
+        <div class="footer-meta">
+          <span>資料來源：<strong id="data-source">尚未設定公開資料來源</strong></span>
+          <span>顯示時區：Asia/Taipei</span>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>
