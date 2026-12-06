@@ -4,4 +4,4 @@ export const PUBLIC_DATA_URL =
 
 // 預設不啟用自動輪詢。
 // 資料收集頻率仍由 GAS 排程管理。
-export const AUTO_REFRESH_MINUTES = null;
+export const AUTO_REFRESH_MINUTES = 5;
