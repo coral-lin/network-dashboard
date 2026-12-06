@@ -119,6 +119,7 @@ h1 { margin-bottom: 0.45rem; font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight
 .content-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr); gap: 1rem; margin-bottom: 1rem; }
 .panel { padding: 1.35rem 1.45rem; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.7rem; }
+.panel-heading-actions { display: flex; align-items: center; gap: 0.8rem; }
 .panel-heading .eyebrow { margin: 0 0 0.35rem; }
 h2 { margin-bottom: 0; font-size: 1.12rem; font-weight: 620; }
 .period-label { padding: 0.35rem 0.6rem; border: 1px solid var(--gold-soft); border-radius: 999px; color: var(--text-muted); font-size: 0.72rem; white-space: nowrap; }
@@ -200,6 +201,11 @@ h2 { margin-bottom: 0; font-size: 1.12rem; font-weight: 620; }
 .incident-meta { display: grid; gap: 0.35rem; }
 .incident-update-item { grid-template-columns: minmax(140px, 0.35fr) minmax(0, 1fr) minmax(180px, 0.4fr); }
 .incident-update-meta { display: grid; gap: 0.35rem; }
+.list-controls { display: flex; align-items: center; gap: 0.6rem; }
+.list-count { color: var(--text-muted); font-size: 0.76rem; white-space: nowrap; }
+.list-toggle { padding: 0.4rem 0.65rem; border: 1px solid var(--gold); border-radius: 8px; color: var(--text); background: transparent; font-size: 0.76rem; white-space: nowrap; cursor: pointer; transition: background 160ms ease, border-color 160ms ease; }
+.list-toggle:hover { border-color: var(--copper); background: rgb(201 135 88 / 8%); }
+.list-toggle:focus-visible { outline: 2px solid var(--copper); outline-offset: 3px; }
 @media (max-width: 900px) {
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .content-grid { grid-template-columns: 1fr; }
@@ -223,7 +229,8 @@ h2 { margin-bottom: 0; font-size: 1.12rem; font-weight: 620; }
   .summary-value { font-size: 1.7rem; }
   .card-heading { font-size: 0.75rem; }
   .panel { padding: 1.05rem 1rem; border-radius: 13px; }
-  .panel-heading { align-items: flex-start; }
+  .panel-heading { align-items: flex-start; flex-wrap: wrap; }
+  .panel-heading-actions { width: 100%; justify-content: space-between; gap: 0.6rem; }
   .section-caption { max-width: 8rem; text-align: right; }
   .service-list { display: block; }
   .service-item:nth-child(2) { border-top: 1px solid var(--gold-soft); }

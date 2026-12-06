@@ -101,7 +101,13 @@
               <p class="eyebrow">INCIDENTS</p>
               <h2 id="incidents-title">事件</h2>
             </div>
-            <span class="section-caption">依建立時間由新到舊排序</span>
+            <div class="panel-heading-actions">
+              <span class="section-caption">依建立時間由新到舊排序</span>
+              <div class="list-controls">
+                <span id="incident-count" class="list-count" aria-live="polite">共 0 筆</span>
+                <button id="incident-toggle-button" class="list-toggle" type="button" aria-expanded="false" aria-controls="incident-list" hidden>展開全部</button>
+              </div>
+            </div>
           </div>
           <ol id="incident-list" class="incident-list" aria-live="polite"></ol>
         </section>
@@ -112,7 +118,13 @@
               <p class="eyebrow">INCIDENT UPDATES</p>
               <h2 id="events-title">事件更新紀錄</h2>
             </div>
-            <span class="section-caption">依更新時間由新到舊排序</span>
+            <div class="panel-heading-actions">
+              <span class="section-caption">依更新時間由新到舊排序</span>
+              <div class="list-controls">
+                <span id="incident-update-count" class="list-count" aria-live="polite">共 0 筆</span>
+                <button id="incident-update-toggle-button" class="list-toggle" type="button" aria-expanded="false" aria-controls="incident-update-list" hidden>展開全部</button>
+              </div>
+            </div>
           </div>
           <ol id="incident-update-list" class="incident-update-list" aria-live="polite"></ol>
         </section>

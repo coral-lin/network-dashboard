@@ -1,5 +1,10 @@
 import { PUBLIC_STATUS_LABELS } from "../services/github-status-adapter.js";
 
+const INCIDENT_LIST_LIMIT = 15;
+const incidentListState = { items: [], expanded: false };
+const incidentUpdateListState = { items: [], expanded: false };
+let listToggleListenersBound = false;
+
 const taipeiDateTime = new Intl.DateTimeFormat("zh-TW", {
   timeZone: "Asia/Taipei",
   year: "numeric",
@@ -157,7 +162,14 @@ function renderServices(services) {
 
 function renderIncidents(incidents) {
   const list = requiredElement("#incident-list");
+  incidentListState.items = incidents;
   list.replaceChildren();
+  const count = requiredElement("#incident-count");
+  const toggleButton = requiredElement("#incident-toggle-button");
+  count.textContent = `共 ${incidents.length} 筆`;
+  toggleButton.hidden = incidents.length <= INCIDENT_LIST_LIMIT;
+  toggleButton.textContent = incidentListState.expanded ? "收合" : "展開全部";
+  toggleButton.setAttribute("aria-expanded", String(incidentListState.expanded));
   if (incidents.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty-state";
@@ -166,7 +178,11 @@ function renderIncidents(incidents) {
     return;
   }
 
-  for (const incident of incidents) {
+  const visibleCount = incidentListState.expanded
+    ? incidents.length
+    : Math.min(incidents.length, INCIDENT_LIST_LIMIT);
+  for (let index = 0; index < visibleCount; index += 1) {
+    const incident = incidents[index];
     const item = document.createElement("li");
     item.className = "incident-item";
     const indicator = document.createElement("span");
@@ -202,7 +218,14 @@ function renderIncidents(incidents) {
 
 function renderIncidentUpdates(updates) {
   const list = requiredElement("#incident-update-list");
+  incidentUpdateListState.items = updates;
   list.replaceChildren();
+  const count = requiredElement("#incident-update-count");
+  const toggleButton = requiredElement("#incident-update-toggle-button");
+  count.textContent = `共 ${updates.length} 筆`;
+  toggleButton.hidden = updates.length <= INCIDENT_LIST_LIMIT;
+  toggleButton.textContent = incidentUpdateListState.expanded ? "收合" : "展開全部";
+  toggleButton.setAttribute("aria-expanded", String(incidentUpdateListState.expanded));
   if (updates.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty-state";
@@ -211,7 +234,11 @@ function renderIncidentUpdates(updates) {
     return;
   }
 
-  for (const update of updates) {
+  const visibleCount = incidentUpdateListState.expanded
+    ? updates.length
+    : Math.min(updates.length, INCIDENT_LIST_LIMIT);
+  for (let index = 0; index < visibleCount; index += 1) {
+    const update = updates[index];
     const item = document.createElement("li");
     item.className = "incident-update-item";
     const title = document.createElement("h3");
@@ -230,6 +257,19 @@ function renderIncidentUpdates(updates) {
   }
 }
 
+function bindListToggleButtons() {
+  if (listToggleListenersBound) return;
+  requiredElement("#incident-toggle-button").addEventListener("click", () => {
+    incidentListState.expanded = !incidentListState.expanded;
+    renderIncidents(incidentListState.items);
+  });
+  requiredElement("#incident-update-toggle-button").addEventListener("click", () => {
+    incidentUpdateListState.expanded = !incidentUpdateListState.expanded;
+    renderIncidentUpdates(incidentUpdateListState.items);
+  });
+  listToggleListenersBound = true;
+}
+
 export function startBrowserClock() {
   const clock = requiredElement("#browser-clock");
   const update = () => {
@@ -240,6 +280,9 @@ export function startBrowserClock() {
 }
 
 export function renderDashboard(data) {
+  incidentListState.expanded = false;
+  incidentUpdateListState.expanded = false;
+  bindListToggleButtons();
   renderSummary(data.summary);
   renderSources(data.sources);
   renderServices(data.services);
@@ -252,6 +295,9 @@ export function renderDashboard(data) {
 }
 
 export function renderSourceNotConfigured() {
+  incidentListState.expanded = false;
+  incidentUpdateListState.expanded = false;
+  bindListToggleButtons();
   requiredElement("#dashboard-error").hidden = true;
   requiredElement("#dashboard-message").textContent = "公開資料來源尚未設定";
   requiredElement("#overall-status").textContent = "未知";
@@ -272,18 +318,8 @@ export function renderSourceNotConfigured() {
     empty.textContent = text;
     element.append(empty);
   }
-  const incidentList = requiredElement("#incident-list");
-  incidentList.replaceChildren();
-  const incidentEmpty = document.createElement("li");
-  incidentEmpty.className = "empty-state";
-  incidentEmpty.textContent = "目前沒有事件資料。";
-  incidentList.append(incidentEmpty);
-  const updateList = requiredElement("#incident-update-list");
-  updateList.replaceChildren();
-  const updateEmpty = document.createElement("li");
-  updateEmpty.className = "empty-state";
-  updateEmpty.textContent = "目前沒有事件更新資料。";
-  updateList.append(updateEmpty);
+  renderIncidents([]);
+  renderIncidentUpdates([]);
   requiredElement("#data-source").textContent = "尚未設定公開資料來源";
 }
 
