@@ -2,7 +2,7 @@
 
 ## 範圍與原則
 
-本專案規劃為兩個相互隔離的階段。第一階段是 GitHub Pages 公開資料 Dashboard，只展示 GitHub Status API、RIPE Atlas 與公開氣象資料，不展示公司內部設備的真實狀態。第二階段另開獨立專案，複製第一階段可重用的程式碼，再依公司實際環境建置內部監控；第二階段的資料絕不傳至第一階段公開網站。
+本專案分為兩個相互隔離的階段。第一階段是 GitHub Pages 公開資料 Dashboard，只展示核准的外部公開資料，不展示公司內部設備的真實狀態。GitHub Status 是目前已接入並經正式輸出驗證的來源；RIPE Atlas 與公開氣象資料仍屬後續來源，不據此宣稱已完成正式收集或驗證。第二階段另開獨立專案，複製第一階段可重用的程式碼，再依公司實際環境建置內部監控；第二階段的資料絕不傳至第一階段公開網站。
 
 設計原則：
 
@@ -18,10 +18,10 @@
 
 ```text
 ┌──────────────────────── 第一階段：公開資料 ──────────────────────────┐
-│ GitHub Status API │ RIPE Atlas │ 公開氣象資料                         │
+│ GitHub Status API（已接入）│ RIPE Atlas/氣象（後續規劃）              │
 │          └──────────────┬──────────────┘                              │
 │                         ▼                                             │
-│ Google Apps Script：定時收集 → 整理/驗證/去重 → 記錄每次執行結果     │
+│ Google Apps Script：定時收集 → 整理/驗證/去重 → 記錄執行結果         │
 │                         │                                             │
 │                         ▼                                             │
 │ Google Sheets：非公開保存外部資料與歷史紀錄                           │
@@ -44,7 +44,7 @@
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-公開唯讀輸出方式尚未選定：Google Apps Script 唯讀 JSON API 或 Apps Script 產生靜態 JSON 檔案，兩者均標記為「待評估」。在實測與風險審查完成前，不得宣稱已決定或完成，也不得公開整份 Google Sheets。評估至少包括權限/資料暴露、CORS、快取及更新、使用限制/濫用防護與機密資訊保護。
+目前採用的正式資料流程為公開來源 → Google Apps Script 定時收集 → Google Sheets 保存歷史資料 → Google Apps Script Web App 公開唯讀 JSON → GitHub Pages 讀取及顯示。這項架構選擇不代表每個規劃來源均已完成收集或正式環境驗證；目前完成並驗證的來源範圍以 GitHub Status 為限。公開輸出只提供核准欄位，不公開整份 Google Sheets。
 
 第二階段是另開的內部專案，依核准的公司網路設計透過內網或 VPN 存取；管理 API、MariaDB、監控工作及設備介面不得直接暴露公網。不得修改防火牆以讓 GitHub Pages 讀取內網。
 
@@ -52,7 +52,7 @@
 
 | 資料 | 第一階段公開頁/輸出 | 第一階段 Sheets | 第二階段內部系統 |
 |---|---:|---:|---:|
-| 經核准的 GitHub Status、RIPE Atlas、公開氣象資料 | 可，限白名單欄位 | 保存外部公開來源資料 | 不因第一階段而自動匯入 |
+| 經核准的外部公開資料（目前已驗證 GitHub Status；RIPE Atlas/氣象仍待後續接入及驗證） | 僅限已核准欄位 | 保存外部公開來源資料 | 不因第一階段而自動匯入 |
 | 第一階段收集執行及來源狀態 | 可公開安全摘要 | 完整收集執行紀錄 | 無關 |
 | 公司內部 IP、主機名稱、拓樸及設備真實狀態 | 不可 | 不可 | 僅授權內部監控服務/管理者 |
 | 公司郵件紀錄、帳號及內部設定 | 不可 | 不可 | 依核准職務、最小化保存 |
@@ -74,7 +74,12 @@
 | 畫面元件 | `js/components/render-dashboard.js` | 使用 DOM API 呈現標準資料及 Asia/Taipei 時間；不發出網路請求。 |
 | 靜態樣式 | `styles.css` | 色彩、版面及響應式樣式。 |
 
-資料服務介面為 `getSummary()`、`getDevices()`、`getLatency()`、`getEvents()`、`getServices()`。來源回傳原始標準模型；服務驗證後提供單一 Dashboard view data。頁面文字一律以 `textContent` 建立，SVG 也以 DOM 建立，避免把資料當作 HTML 執行。
+目前資料服務介面為 `createPublicJsonDataSource(url)` 及 `loadDashboardData(dataSource)`：
+
+- `createPublicJsonDataSource(url)` 接受公開 JSON URL 字串，回傳含 `label` 及非同步 `load()` 的資料來源物件。URL 必須是有效絕對網址且不得含帳密；正式網路 URL 須使用 HTTPS，僅允許 localhost 開發時使用 HTTP。`load()` 以 GET 讀取 JSON，使用 10 秒逾時，不帶 credentials、不使用快取；HTTP 非成功回應、格式錯誤或逾時會拒絕並回報錯誤。
+- `loadDashboardData(dataSource)` 接受具有 `load()` 函式的資料來源物件，等待其 payload、呼叫 `normalizePublicData()` 驗證/轉換，回傳五個正規化資料區塊及 `sourceLabel`。來源缺少 `load()`、讀取失敗或契約驗證失敗均會拒絕，不會改用模擬資料。
+
+頁面文字使用 `textContent` 等安全 DOM API 建立，避免把外部資料當作 HTML 執行。
 
 ### 第一階段正式收集及公開輸出
 
@@ -86,6 +91,12 @@
 | GitHub Pages | 以 `public-data-config.js` 的 URL 讀取核准 JSON；不直連上游、不讀寫 Sheets、不含憑證。前端讀取每 5 分鐘設定，與 Apps Script 收集排程分離。 |
 
 目前公開輸出含來源狀態以及 GitHub Status services/incidents/updates。JSON 沒有 RIPE Atlas 或氣象量測記錄區塊；前端不得用來源狀態代替量測資料或新增圖表。
+
+需區分以下完成狀態：
+
+- **架構已確認：**正式流程使用 Apps Script Web App 唯讀 JSON，不採用靜態 JSON 檔案作為正式輸出方式。
+- **前端已實作：**GitHub Pages 讀取設定 URL，依五區塊契約驗證及呈現資料。
+- **正式環境已驗證：**目前僅確認 GitHub Status 資料流程；不可將此驗證擴大解讀為 RIPE Atlas、氣象或所有來源均已完成。
 
 ### 第二階段內部伺服器端模組（獨立專案，尚未實作）
 
@@ -114,7 +125,7 @@
 - 外部服務狀態（例如 GitHub Status 的服務/事件狀況）與本系統的收集結果、新鮮度完全分開；收集失敗不是上游故障，無資料/過期資料不能視為正常。
 - 全站資料輸出產生時間、瀏覽器目前時間及每個來源的 `lastSuccessAt` 是不同時間欄位，不可互相替代。各來源狀態應一併呈現，沒有單一「全站成功時間」可以掩蓋失敗來源。
 
-`demoDataSource.getSummary()` 仍會產生展示用 `updatedAt`，但正式啟動流程不載入它。該測試資料時間不能作為摘要時間或來源成功時間。
+`demo-data.js` 保留作展示/測試用途，正式啟動流程不載入它。其模擬時間不能作為摘要時間或來源成功時間。
 
 ## 部署與擴充
 
@@ -124,7 +135,7 @@
 
 第二階段另開獨立專案，複製第一階段可重用的畫面/通用元件後依公司環境修改，流程為公司設備 → Ubuntu VM 監控服務 → FastAPI → 獨立 MariaDB → 內部 Dashboard。第二階段不使用 Sheets，不把內部真實設備、IP、主機名稱、拓樸或郵件紀錄送到公開網站；管理面只限公司內網或 VPN。
 
-所有新來源應實作與標準資料服務相容的 Adapter；但第一階段 Apps Script 輸出契約仍需選定。新增來源不得要求頁面直接呼叫上游 API。具體步驟見 [部署指南](./deployment-guide.md) 與 [開發路線圖](./development-roadmap.md)。
+正式 Apps Script 公開 JSON 契約已由五區塊結構定義。未來若要公開新增來源的量測資料，須先確認並核准後端資料模型及契約變更，再增加對應 Adapter/呈現；在此之前不可自行假設欄位或要求頁面直接呼叫上游 API。具體步驟見 [部署指南](./deployment-guide.md) 與 [開發路線圖](./development-roadmap.md)。
 
 第一階段新增外部資料欄位時更新來源/收集/輸出資料字典、輸出契約與驗收；第二階段內部模型及 Migration 僅在獨立專案演進，不將其內部資料模型自動納入第一階段契約。
 
@@ -139,7 +150,7 @@
 | 公開資料洩漏 | Apps Script/Sheets 到輸出的白名單投影；禁止公開整份 Sheets 或任何公司內部資料。 |
 | Pages 誤直接呼叫上游或內網 | 第一階段資料只能經核准輸出層；Pages 不連上游、Sheets 或內網。 |
 | 階段間資料或功能耦合 | 第二階段另開專案並只複用程式碼；不共用 Sheets、不將內部資料送公開端。 |
-| API Adapter/文件被誤當新輸出層 | 現有 FastAPI API 契約與 Adapter 原樣保留，但未選定為第一階段輸出。 |
+| FastAPI 草案被誤認為目前資料來源 | `api-contract.md` 是未來 FastAPI 草案；目前 GitHub Pages 讀取 Apps Script Web App JSON，兩者不可混用。 |
 | 單檔案過大 | 依來源、服務、元件切出少量明確模組；不引入大型框架。 |
 | 資料與歷史統計互相覆蓋 | 設備目錄和不可變監控紀錄分表；彙整資料保留時間區間。 |
 | 重複告警/寫入 | 唯一限制、冪等鍵及事件去重鍵。 |

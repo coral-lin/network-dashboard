@@ -5,14 +5,14 @@
 - JSON 欄位使用 `camelCase`；資料庫欄位使用 `snake_case`，對應表見 [資料庫設計](./database-design.md)。
 - 時間使用 RFC 3339 / ISO 8601 字串，包含 `Z` 或明確 offset，例如 `2026-10-31T02:00:00Z`；資料庫以 UTC `DATETIME(3)` 儲存，畫面顯示 `Asia/Taipei`。
 - 數值不得以 `0` 代替缺失；無值明確使用 `null`。零延遲、零遺失只有在實際量測為零時才可使用。
-- 內部資料與公開投影分開；公開唯讀輸出（若採 API）僅提供經核准的顯示名稱及去識別化識別碼。
-- 狀態列舉不一致或無法解析時，API 應拒絕該資料並回報錯誤，不可當作正常。
-- 第一階段的 `sourceId` 只識別 GitHub Status、RIPE Atlas 或公開氣象來源，不代表公司設備；第一階段不得載入或輸出公司內部狀態。
-- 第一階段的收集執行/來源狀態為新增的外部資料模型，不改動下方既有 `Device`、`MonitoringRecord`、`Incident`、`PublicService` 欄位定義。
+- 內部資料與公開投影分開；目前正式公開輸出由 Google Apps Script Web App 提供，只列核准的欄位。
+- 狀態列舉不一致或無法解析時，前端 Adapter 應拒絕該資料並回報錯誤，不可當作正常。
+- 第一階段的 `sourceId` 識別核准的外部公開來源，不代表公司設備；目前完成驗證的是 GitHub Status，RIPE Atlas/氣象識別碼不代表已完成接入。第一階段不得載入或輸出公司內部狀態。
+- 下方舊式 `ExternalSource`、`CollectionRun`、`Device`、`MonitoringRecord` 等資料模型屬規劃/參考內容，不代表目前正式公開 JSON，也不據此更改 Google Sheets Schema。
 
 ## 正式 Apps Script 公開 JSON（目前契約）
 
-目前 GitHub Pages 唯讀的正式 JSON 根物件只包含 `summary`、`sources`、`services`、`incidents`、`incidentUpdates` 五個區塊。本節是前端 Adapter 實際使用的契約；下方規劃中的內部資料模型及舊 FastAPI 草案不代表公開 JSON 欄位。所有時間為 UTC ISO 8601，前端只轉換顯示時區，不改寫原始值。
+目前 GitHub Pages 唯讀的正式 JSON 根物件只包含 `summary`、`sources`、`services`、`incidents`、`incidentUpdates` 五個區塊。本節為目前正式 V1 契約；正式欄位及列舉值以後端 V1 `PublicDataService.gs` 與正式輸出程式為準，前端依此驗證及呈現，不自行新增、刪除或改名欄位。下方規劃中的內部資料模型及舊 FastAPI 草案不代表公開 JSON 欄位。所有時間為 UTC ISO 8601，前端只轉換顯示時區，不改寫原始值。
 
 | 區塊 | 欄位 |
 |---|---|
@@ -23,13 +23,33 @@
 | `incidents[]` | `incidentId`, `sourceId`, `externalIncidentId`, `name`, `shortlink`, `status`, `impact`, `createdAt`, `updatedAt`, `resolvedAt`, `collectedAt` |
 | `incidentUpdates[]` | `updateId`, `sourceId`, `incidentId`, `externalUpdateId`, `status`, `body`, `createdAt`, `displayAt`, `collectedAt` |
 
-`summary.overallStatus` 僅接受 `operational`、`degraded`、`major_outage`、`unknown`。來源 `collectionStatus` 為 `success`、`failed`、`unknown`；`freshnessStatus` 為 `fresh`、`stale`、`no_data`、`unknown`。來源收集結果、新鮮度及 `externalStatus` 是不同維度，前端不得互相推論或重新計算新鮮度。
+`summary.overallStatus` 僅接受 `operational`、`degraded`、`major_outage`、`unknown`。
+
+目前正式來源狀態列舉及語意：
+
+- `collectionStatus`：`success`、`failed`、`unknown`，代表最近一次資料收集結果。
+- `freshnessStatus`：`fresh`、`stale`、`no_data`、`unknown`，代表資料目前的新鮮程度。
+
+兩者是不同概念，前端依 JSON 原值分別呈現，不互相推論，也不自行重算新鮮度。
 
 GitHub Status `services[].status` 為 `operational`、`degraded_performance`、`partial_outage`、`major_outage`、`under_maintenance`、`unknown`。`updatedAt` 是外部狀態更新時間，`collectedAt` 是本系統收集時間。事件 `status`、`impact` 與是否有 `resolvedAt` 分別呈現；事件更新排序/顯示優先使用 `displayAt`，否則使用 `createdAt`。外部連結只接受 HTTPS。
 
 RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不表示公開契約已有 `ExternalMetrics`、`WeatherRecords` 或對應量測資料；本前端不自行建立這些區塊或假資料。
 
-## 第一階段外部來源 `ExternalSource`
+資料品質及呈現原則：
+
+- 時間以 UTC 保存；前端顯示時轉為 `Asia/Taipei`，不改寫原始時間。
+- 缺少數值使用 `null`，不得以 `0` 代替。
+- 收集失敗不代表外部服務故障；`collectionStatus` 與外部 `status`/`externalStatus` 分開。
+- `stale` 不得標示為最新；沒有成功收集資料時不得顯示正常。
+- 各來源的收集嘗試時間及成功時間分別保存、分別呈現，不以全站時間取代。
+- `demo-data.js` 只供測試/展示，不得冒充正式資料。
+
+## 規劃中的資料模型（非目前正式公開 JSON Contract）
+
+**以下各節均為規劃中的資料模型，並非目前正式公開 JSON Contract。**這些設計不代表已部署、已收集或已納入 Google Sheets Schema；尤其 `succeeded`、`never_run` 與 `dataFreshness` 不是目前公開來源 JSON 使用的狀態值/欄位。
+
+### 規劃中的外部來源 `ExternalSource`
 
 此模型描述一個外部公開來源，以及它最近一次收集工作的結果。每個來源分別保存狀態，不能用全站彙總值取代。
 
@@ -50,7 +70,7 @@ RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不�
 
 `lastAttemptAt`、`lastSuccessAt`、`collectionStatus` 與錯誤資訊屬每個來源各自的狀態；`dataFreshness` 為依每來源資料即時計算的顯示狀態，不持久化於 Sheets。`errorCode`/`errorSummary` 描述收集管線錯誤，**不是**上游服務狀態。
 
-## 第一階段收集執行紀錄 `CollectionRun`
+### 規劃中的收集執行紀錄 `CollectionRun`
 
 每個來源每次執行一筆紀錄，用於歷史追蹤、去重和更新 `ExternalSource` 的最新狀態。
 
@@ -69,7 +89,9 @@ RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不�
 
 只有當該來源完成取得、驗證、去重及持久化後，執行結果才為 `succeeded`，並更新其 `lastSuccessAt`。任何階段失敗都記錄該次 `failed` 和 `lastAttemptAt`，但保留先前的 `lastSuccessAt`；重新整理網站不會建立收集紀錄。
 
-## 第一階段資料新鮮度 `dataFreshness`
+### 規劃中的資料新鮮度 `dataFreshness`
+
+此 `dataFreshness` 欄位是規劃模型，並非目前正式公開 JSON Contract。正式前端使用上方 `sources[].freshnessStatus`，不依瀏覽器時間自行計算新鮮度。
 
 | 值 | 判斷 | 顯示含義 |
 |---|---|---|
@@ -77,11 +99,11 @@ RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不�
 | `stale` | 有 `lastSuccessAt` 但已超過該來源新鮮度門檻 | 保留舊資料以供辨識，但不可標示為最新或正常。 |
 | `no_data` | `lastSuccessAt` 為 `null` | 尚無成功保存的資料；服務狀態顯示未知/無資料，不得顯示正常。 |
 
-`collectionStatus` 表達最近一次 Apps Script 收集結果；`dataFreshness` 由 GitHub Pages 顯示時即時計算。頁面開啟期間應重新判斷，避免跨過門檻或讀取快取 JSON 時仍顯示舊的新鮮度。若無 `lastSuccessAt` 則為 `no_data`；否則依瀏覽器當下 UTC 時間及該來源門檻判斷 `fresh` 或 `stale`。兩者可同時為不同值。例如最近一次收集失敗，但前一次成功資料尚未超過門檻時，可為 `collectionStatus=failed`、`dataFreshness=fresh`，介面必須同時揭露失敗而不能隱藏。失敗不證明上游服務故障；上游服務狀態只有以成功取得的來源資料判斷。
+此規劃模型原先描述以時間門檻計算資料新鮮度；不代表目前 GitHub Pages 的行為。正式 JSON 已提供 `freshnessStatus`，前端依其值呈現。規劃中的 collection 結果與新鮮度仍是不同維度；失敗不證明上游服務故障。
 
-## 第一階段公開 Dashboard 中繼資料 `PublicDashboardMetadata`
+### 規劃中的公開 Dashboard 中繼資料 `PublicDashboardMetadata`
 
-此為預計由唯讀輸出層提供的獨立中繼資料，不是目前既有 `Summary` 的欄位變更。
+此為規劃中的資料模型，並非目前正式公開 JSON Contract；不代表目前公開輸出包含此獨立中繼資料或改動既有 `summary`。
 
 | 欄位 | 型別 | Null | 用途/範例 |
 |---|---|---:|---|
@@ -90,7 +112,9 @@ RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不�
 
 瀏覽器目前時間由前端本機時鐘顯示，每秒更新、使用 `Asia/Taipei`，不需也不應由資料輸出層偽造。所有時間來源須由欄位名稱和介面標籤明確區分。
 
-## 第一階段外部指標 `ExternalMetric`
+### 規劃中的外部指標 `ExternalMetric`
+
+此為規劃中的資料模型，並非目前正式公開 JSON Contract。正式公開 JSON 尚無 `ExternalMetrics` 或 `WeatherRecords` 區塊。
 
 儲存公開來源整理後的觀測值；不保存任意原始 payload。
 
@@ -111,7 +135,7 @@ RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不�
 
 `valueNumber` 與 `valueText` 依 `metricType` 擇一；不應直接把上游原始 JSON 放入公開輸出。原有 `Device`、`MonitoringRecord`、`Incident`、`PublicService` 模型及範例維持原定義；這些模型不賦予第一階段收集或輸出內部設備資料的權限。
 
-## 設備 `Device`
+### 規劃中的設備模型 `Device`
 
 | 欄位 | 型別 | Null | 用途/範例 |
 |---|---|---:|---|
@@ -127,7 +151,7 @@ RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不�
 
 公開 API 不回傳內部設備名稱、IP、SNMP 社群字串、認證資料、監控端點或拓樸。
 
-## 監控紀錄 `MonitoringRecord`
+### 規劃中的監控紀錄 `MonitoringRecord`
 
 | 欄位 | 型別 | Null | 用途/範例 |
 |---|---|---:|---|
@@ -153,7 +177,7 @@ API latency 範例：
 }
 ```
 
-## 異常事件 `Incident`
+### 規劃中的內部異常事件模型 `Incident`
 
 | 欄位 | 型別 | Null | 用途/範例 |
 |---|---|---:|---|
@@ -169,7 +193,7 @@ API latency 範例：
 
 事件生命週期轉換為 `open → resolved`；狀況欄另外表達 `疑似異常`、`異常`、`恢復` 或 `未知`，不得把未確認狀況標示為已確定異常。相同根因的持續事件維持同一事件 ID，不重複建立告警。
 
-## 公開服務 `PublicService`
+### 規劃中的服務模型 `PublicService`
 
 | 欄位 | 型別 | Null | 用途/範例 |
 |---|---|---:|---|
@@ -180,7 +204,7 @@ API latency 範例：
 | `updatedAt` | RFC3339 string | 否 | 狀態資料產生時間。 |
 | `source` | string | 否 | 白名單資料來源標籤。 |
 
-## Summary 與統計
+### 規劃中的 Summary 與統計
 
 `Summary` 包含 `totalDevices`、`healthyDevices`、`attentionDevices`、`unknownDevices`（非負整數）、`averageLatencyMs`（number 或 null）、`monitoringCoveragePct`（0–100 或 null）及 `updatedAt`。平均延遲只使用有效且非 null 的量測值；無有效樣本時回傳 `null`。Coverage 為區間內有有效檢查的預期檢查數比例；沒有預期樣本時回傳 `null`，不可除以零。
 
