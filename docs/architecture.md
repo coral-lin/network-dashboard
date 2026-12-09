@@ -77,7 +77,7 @@
 目前資料服務介面為 `createPublicJsonDataSource(url)` 及 `loadDashboardData(dataSource)`：
 
 - `createPublicJsonDataSource(url)` 接受公開 JSON URL 字串，回傳含 `label` 及非同步 `load()` 的資料來源物件。URL 必須是有效絕對網址且不得含帳密；正式網路 URL 須使用 HTTPS，僅允許 localhost 開發時使用 HTTP。`load()` 以 GET 讀取 JSON，使用 10 秒逾時，不帶 credentials、不使用快取；HTTP 非成功回應、格式錯誤或逾時會拒絕並回報錯誤。
-- `loadDashboardData(dataSource)` 接受具有 `load()` 函式的資料來源物件，等待其 payload、呼叫 `normalizePublicData()` 驗證/轉換，回傳五個正規化資料區塊及 `sourceLabel`。來源缺少 `load()`、讀取失敗或契約驗證失敗均會拒絕，不會改用模擬資料。
+- `loadDashboardData(dataSource)` 接受具有 `load()` 函式的資料來源物件，等待其 payload、呼叫 `normalizePublicData()` 驗證/轉換，回傳六個正規化資料區塊及 `sourceLabel`。來源缺少 `load()`、讀取失敗或契約驗證失敗均會拒絕，不會改用模擬資料。
 
 頁面文字使用 `textContent` 等安全 DOM API 建立，避免把外部資料當作 HTML 執行。
 

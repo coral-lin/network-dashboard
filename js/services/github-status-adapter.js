@@ -121,6 +121,55 @@ function safeHttpsUrl(value) {
   }
 }
 
+function normalizeMetrics(value) {
+  // 部署順序允許前端先更新；尚未更新的後端 V1 沒有 metrics 時視為尚無資料。
+  if (value === undefined) return { status: "no_data", items: [] };
+  requireObject(value, "metrics");
+  const status = ["available", "no_data", "unavailable"].includes(value.status)
+    ? value.status : "unavailable";
+  const items = requireArray(value.items, "metrics.items").map((record, index) => {
+    requireObject(record, `metrics.items[${index}]`);
+    const metricType = record.metricType === "network_latency" || record.metricType === "network_packet_loss"
+      ? record.metricType : "unsupported";
+    const expectedUnit = metricType === "network_latency" ? "ms" : "%";
+    let dataQuality = ["valid", "partial", "missing", "invalid"].includes(record.dataQuality)
+      ? record.dataQuality : "invalid";
+    let valueNumber = typeof record.valueNumber === "number" && Number.isFinite(record.valueNumber) && record.valueNumber >= 0
+      ? record.valueNumber : null;
+    if (metricType === "network_packet_loss" && valueNumber !== null && valueNumber > 100) {
+      dataQuality = "invalid";
+    }
+    if (record.unit !== expectedUnit && valueNumber !== null) dataQuality = "invalid";
+    if (dataQuality === "missing" || dataQuality === "invalid" || valueNumber === null) {
+      valueNumber = null;
+      if (dataQuality === "valid" || dataQuality === "partial") dataQuality = "missing";
+    }
+    const freshnessStatus = ["fresh", "stale", "no_data"].includes(record.freshnessStatus)
+      ? record.freshnessStatus : "unknown";
+    const collectedAt = nullableDate(record.collectedAt);
+    if (!collectedAt) {
+      dataQuality = "invalid";
+      valueNumber = null;
+    }
+    return {
+      sourceId: safeText(record.sourceId),
+      metricType,
+      subjectId: safeText(record.subjectId),
+      observedAt: nullableDate(record.observedAt),
+      collectedAt,
+      valueNumber,
+      unit: valueNumber === null ? null : expectedUnit,
+      dataQuality,
+      freshnessStatus,
+    };
+  }).filter((record) => record.metricType !== "unsupported" && record.sourceId === "ripe-atlas" && record.subjectId);
+  const safeItems = status === "available" ? items : [];
+  return {
+    status: status === "available" && safeItems.length === 0 ? "no_data" : status,
+    items: safeItems,
+  };
+}
+
 export function normalizePublicData(payload) {
   const root = payload;
   requireObject(root, "公開資料");
@@ -224,7 +273,9 @@ export function normalizePublicData(payload) {
     return Date.parse(bTime) - Date.parse(aTime);
   });
 
-  return { summary: normalizedSummary, sources, services, incidents, incidentUpdates };
+  const metrics = normalizeMetrics(root.metrics);
+
+  return { summary: normalizedSummary, sources, metrics, services, incidents, incidentUpdates };
 }
 
 export const PUBLIC_STATUS_LABELS = {
@@ -233,6 +284,12 @@ export const PUBLIC_STATUS_LABELS = {
   service: SERVICE_STATUS_LABELS,
   overall: OVERALL_STATUS_LABELS,
   externalIndicator: EXTERNAL_INDICATOR_LABELS,
+  dataQuality: {
+    valid: "完整資料",
+    partial: "部分資料",
+    missing: "無資料",
+    invalid: "資料無效",
+  },
   incidentStatus: INCIDENT_STATUS_LABELS,
   incidentImpact: INCIDENT_IMPACT_LABELS,
 };

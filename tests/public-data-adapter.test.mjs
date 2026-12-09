@@ -29,6 +29,30 @@ const valid = {
     majorIncidentCount: 0,
     overallStatus: "operational",
   },
+  metrics: {
+    status: "available",
+    items: [{
+      sourceId: "ripe-atlas",
+      metricType: "network_latency",
+      subjectId: "a.root-servers.net",
+      observedAt: "2026-12-05T04:59:00Z",
+      collectedAt: "2026-12-05T05:00:00Z",
+      valueNumber: 18.5,
+      unit: "ms",
+      dataQuality: "partial",
+      freshnessStatus: "fresh",
+    }, {
+      sourceId: "ripe-atlas",
+      metricType: "network_packet_loss",
+      subjectId: "a.root-servers.net",
+      observedAt: "2026-12-05T04:59:00Z",
+      collectedAt: "2026-12-05T05:00:00Z",
+      valueNumber: 0,
+      unit: "%",
+      dataQuality: "valid",
+      freshnessStatus: "fresh",
+    }],
+  },
   sources: [{
     sourceId: "test-source",
     sourceName: "測試資料來源",
@@ -80,6 +104,7 @@ const normalized = normalizePublicData(valid);
 assert.deepEqual(Object.keys(normalized), [
   "summary",
   "sources",
+  "metrics",
   "services",
   "incidents",
   "incidentUpdates",
@@ -144,6 +169,11 @@ assert.deepEqual(Object.keys(normalized.incidentUpdates[0]), [
 ]);
 assert.equal(normalized.sources[0].externalStatus.indicator, "none");
 assert.equal(normalized.sources[0].externalStatus.description, "Test status description");
+assert.equal(normalized.metrics.status, "available");
+assert.equal(normalized.metrics.items.length, 2);
+assert.equal(normalized.metrics.items[0].dataQuality, "partial");
+assert.equal(normalized.metrics.items[0].valueNumber, 18.5);
+assert.equal(normalized.metrics.items[1].valueNumber, 0);
 assert.equal(normalized.incidents[0].shortlink, valid.incidents[0].shortlink);
 
 for (const [status, label] of [
@@ -242,6 +272,45 @@ assert.notEqual(
   getServiceStatusClass("under_maintenance"),
   getServiceStatusClass("partial_outage"),
 );
+
+const legacyPayload = { ...valid };
+delete legacyPayload.metrics;
+const legacyNormalized = normalizePublicData(legacyPayload);
+assert.deepEqual(legacyNormalized.metrics, { status: "no_data", items: [] });
+
+const missingMetric = normalizePublicData({
+  ...valid,
+  metrics: {
+    status: "available",
+    items: [{
+      sourceId: "ripe-atlas",
+      metricType: "network_latency",
+      subjectId: "a.root-servers.net",
+      observedAt: null,
+      collectedAt: "2026-12-05T05:00:00Z",
+      valueNumber: 0,
+      unit: "ms",
+      dataQuality: "missing",
+      freshnessStatus: "stale",
+    }, {
+      sourceId: "ripe-atlas",
+      metricType: "network_packet_loss",
+      subjectId: "a.root-servers.net",
+      observedAt: null,
+      collectedAt: "2026-12-05T05:00:00Z",
+      valueNumber: 101,
+      unit: "%",
+      dataQuality: "valid",
+      freshnessStatus: "stale",
+    }],
+  },
+});
+assert.equal(missingMetric.metrics.items[0].valueNumber, null);
+assert.equal(missingMetric.metrics.items[0].dataQuality, "missing");
+assert.equal(missingMetric.metrics.items[1].valueNumber, null);
+assert.equal(missingMetric.metrics.items[1].dataQuality, "invalid");
+assert.equal(missingMetric.metrics.items[1].freshnessStatus, "stale");
+assert.throws(() => normalizePublicData({ ...valid, metrics: { status: "available", items: null } }), /metrics.items 必須是陣列/);
 
 const empty = normalizePublicData({
   summary: {

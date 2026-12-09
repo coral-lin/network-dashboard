@@ -135,7 +135,88 @@ function renderSummary(summary) {
     `摘要產生時間：${formatTime(summary.generatedAt)}`;
 }
 
-function renderSources(sources) {
+function getDataQualityClass(quality) {
+  if (quality === "valid") return "status-operational";
+  if (quality === "partial") return "status-degraded";
+  return "status-unknown";
+}
+
+function formatMetricValue(metric) {
+  if (metric.valueNumber === null) return "無資料";
+  const value = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 2 }).format(metric.valueNumber);
+  return `${value} ${metric.unit}`;
+}
+
+function renderRipeAtlasMetrics(card, metrics) {
+  const section = document.createElement("section");
+  section.className = "source-metrics";
+  const heading = document.createElement("h4");
+  heading.textContent = "網路量測結果";
+  section.append(heading);
+
+  if (metrics.status === "unavailable") {
+    const message = document.createElement("p");
+    message.className = "empty-state";
+    message.textContent = "量測資料暫時無法讀取。";
+    section.append(message);
+    card.append(section);
+    return;
+  }
+  if (metrics.status === "no_data" || metrics.items.length === 0) {
+    const message = document.createElement("p");
+    message.className = "empty-state";
+    message.textContent = "尚無 RIPE Atlas 量測資料。";
+    section.append(message);
+    card.append(section);
+    return;
+  }
+
+  const bySubject = new Map();
+  for (const metric of metrics.items) {
+    if (!bySubject.has(metric.subjectId)) bySubject.set(metric.subjectId, []);
+    bySubject.get(metric.subjectId).push(metric);
+  }
+
+  for (const [subjectId, items] of bySubject) {
+    const targetHeading = document.createElement("p");
+    targetHeading.className = "detail-label";
+    targetHeading.textContent = `量測目標：${subjectId}`;
+    section.append(targetHeading);
+
+    const details = document.createElement("div");
+    details.className = "source-details";
+    for (const [metricType, label] of [
+      ["network_latency", "RTT 中位數"],
+      ["network_packet_loss", "封包遺失率"],
+    ]) {
+      const metric = items.find((item) => item.metricType === metricType);
+      if (!metric) {
+        appendField(details, label, "無資料");
+        appendStatusField(details, `${label}資料品質`, "無資料", "status-unknown");
+        continue;
+      }
+      appendField(details, label, formatMetricValue(metric));
+      appendStatusField(
+        details,
+        `${label}資料品質`,
+        statusLabel(PUBLIC_STATUS_LABELS.dataQuality, metric.dataQuality),
+        getDataQualityClass(metric.dataQuality),
+      );
+      appendStatusField(
+        details,
+        `${label}新鮮度`,
+        statusLabel(PUBLIC_STATUS_LABELS.freshness, metric.freshnessStatus, "新鮮度未知"),
+        getFreshnessStatusClass(metric.freshnessStatus),
+      );
+      appendTimeField(details, `${label}觀測時間`, metric.observedAt);
+      appendTimeField(details, `${label}收集時間`, metric.collectedAt);
+    }
+    section.append(details);
+  }
+  card.append(section);
+}
+
+function renderSources(sources, metrics) {
   const container = requiredElement("#source-list");
   container.replaceChildren();
   if (sources.length === 0) {
@@ -182,6 +263,10 @@ function renderSources(sources) {
     );
     appendField(details, "外部狀態描述", source.externalStatus.description);
     card.append(details);
+
+    if (source.sourceId === "ripe-atlas") {
+      renderRipeAtlasMetrics(card, metrics);
+    }
 
     if (source.errorSummary) {
       const error = document.createElement("p");
@@ -369,7 +454,7 @@ export function renderDashboard(data) {
   incidentUpdateListState.expanded = false;
   bindListToggleButtons();
   renderSummary(data.summary);
-  renderSources(data.sources);
+  renderSources(data.sources, data.metrics);
   renderServices(data.services);
   renderIncidents(data.incidents);
   renderIncidentUpdates(data.incidentUpdates, data.incidents);

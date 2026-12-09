@@ -12,13 +12,15 @@
 
 ## 正式 Apps Script 公開 JSON（目前契約）
 
-目前 GitHub Pages 唯讀的正式 JSON 根物件只包含 `summary`、`sources`、`services`、`incidents`、`incidentUpdates` 五個區塊。本節為目前正式 V1 契約；正式欄位及列舉值以後端 V1 `PublicDataService.gs` 與正式輸出程式為準，前端依此驗證及呈現，不自行新增、刪除或改名欄位。下方規劃中的內部資料模型及舊 FastAPI 草案不代表公開 JSON 欄位。所有時間為 UTC ISO 8601，前端只轉換顯示時區，不改寫原始值。
+目前 GitHub Pages 唯讀的正式 JSON 根物件包含 `summary`、`sources`、`metrics`、`services`、`incidents`、`incidentUpdates` 六個區塊。本節記錄 RIPE Atlas 指標顯示功能的 V2 公開契約；既有五個區塊維持原欄位，新增的 `metrics` 僅公開核准的 RIPE Atlas 指標欄位。下方規劃中的內部資料模型及舊 FastAPI 草案不代表公開 JSON 欄位。所有時間為 UTC ISO 8601，前端只轉換顯示時區，不改寫原始值。
 
 | 區塊 | 欄位 |
 |---|---|
 | `summary` | `summaryId`, `generatedAt`, `sourceCount`, `freshSourceCount`, `staleSourceCount`, `failedSourceCount`, `noDataSourceCount`, `healthyServiceCount`, `degradedServiceCount`, `majorIncidentCount`, `overallStatus` |
 | `sources[]` | `sourceId`, `sourceName`, `enabled`, `lastAttemptAt`, `lastSuccessAt`, `collectionStatus`, `freshnessStatus`, `externalStatus`, `errorSummary` |
 | `sources[].externalStatus` | `indicator`, `description` |
+| `metrics` | `status`, `items` |
+| `metrics.items[]` | `sourceId`, `metricType`, `subjectId`, `observedAt`, `collectedAt`, `valueNumber`, `unit`, `dataQuality`, `freshnessStatus` |
 | `services[]` | `serviceId`, `sourceId`, `externalServiceId`, `serviceName`, `status`, `description`, `updatedAt`, `collectedAt` |
 | `incidents[]` | `incidentId`, `sourceId`, `externalIncidentId`, `name`, `shortlink`, `status`, `impact`, `createdAt`, `updatedAt`, `resolvedAt`, `collectedAt` |
 | `incidentUpdates[]` | `updateId`, `sourceId`, `incidentId`, `externalUpdateId`, `status`, `body`, `createdAt`, `displayAt`, `collectedAt` |
@@ -34,7 +36,7 @@
 
 GitHub Status `services[].status` 為 `operational`、`degraded_performance`、`partial_outage`、`major_outage`、`under_maintenance`、`unknown`。`updatedAt` 是外部狀態更新時間，`collectedAt` 是本系統收集時間。事件 `status`、`impact` 與是否有 `resolvedAt` 分別呈現；事件更新排序/顯示優先使用 `displayAt`，否則使用 `createdAt`。外部連結只接受 HTTPS。
 
-RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不表示公開契約已有 `ExternalMetrics`、`WeatherRecords` 或對應量測資料；本前端不自行建立這些區塊或假資料。
+RIPE Atlas 來源的實際量測透過 `metrics` 區塊公開；目前僅公開核准目標及 `network_latency`、`network_packet_loss` 兩種指標。Open-Meteo 目前仍只有來源收集狀態，尚未公開氣象觀測資料。
 
 資料品質及呈現原則：
 
@@ -42,6 +44,9 @@ RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不�
 - 缺少數值使用 `null`，不得以 `0` 代替。
 - 收集失敗不代表外部服務故障；`collectionStatus` 與外部 `status`/`externalStatus` 分開。
 - `stale` 不得標示為最新；沒有成功收集資料時不得顯示正常。
+- `metrics.status`：`available` 代表有可公開指標、`no_data` 代表目前沒有指標資料、`unavailable` 代表指標工作表或讀取流程無法提供資料；這不是 RIPE Atlas 上游服務狀態。
+- `metrics.items[].dataQuality`：`valid`、`partial`、`missing`、`invalid`。`partial` 可顯示實際數值但必須標示部分資料；`missing` / `invalid` 的數值必須為 `null`，不得以 0 代替。
+- `metrics.items[].freshnessStatus` 沿用 RIPE Atlas 來源的 `sources[].freshnessStatus`，量測新鮮度與資料品質分開顯示。
 - 各來源的收集嘗試時間及成功時間分別保存、分別呈現，不以全站時間取代。
 - `demo-data.js` 只供測試/展示，不得冒充正式資料。
 
@@ -112,9 +117,9 @@ RIPE Atlas 與氣象來源即使出現在 `sources` 的來源狀態中，也不�
 
 瀏覽器目前時間由前端本機時鐘顯示，每秒更新、使用 `Asia/Taipei`，不需也不應由資料輸出層偽造。所有時間來源須由欄位名稱和介面標籤明確區分。
 
-### 規劃中的外部指標 `ExternalMetric`
+### Google Sheets 外部指標儲存模型 `ExternalMetrics`（完整內部欄位不公開）
 
-此為規劃中的資料模型，並非目前正式公開 JSON Contract。正式公開 JSON 尚無 `ExternalMetrics` 或 `WeatherRecords` 區塊。
+`ExternalMetrics` 是第一階段 RIPE Atlas 的獨立儲存工作表，不屬於原本六張核心工作表 Schema。下列欄位描述工作表內部保存內容；公開 JSON 只輸出上方列出的安全投影，不輸出 `metricId`、`valueText`、`status` 或 `dedupeKey`。
 
 儲存公開來源整理後的觀測值；不保存任意原始 payload。
 

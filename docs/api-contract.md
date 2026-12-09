@@ -1,6 +1,6 @@
 # API 契約（v1）
 
-此文件為未來 FastAPI 的實作契約，不表示 API 已存在，也不是目前 GitHub Pages 使用的 Apps Script 公開 JSON 契約。公開頁目前讀取的五個 JSON 區塊及欄位以[資料字典中的正式 Apps Script 契約](./data-dictionary.md#正式-apps-script-公開-json-目前契約)為準。未來 FastAPI 公開前端只呼叫 `/public` 唯讀端點；`/admin` 是未來內網管理面，需由後端驗證身分與權限。
+此文件為未來 FastAPI 的實作契約，不表示 API 已存在，也不是目前 GitHub Pages 使用的 Apps Script 公開 JSON 契約。公開頁目前讀取的六個 JSON 區塊及欄位以[資料字典中的正式 Apps Script 契約](./data-dictionary.md#正式-apps-script-公開-json-目前契約)為準。未來 FastAPI 公開前端只呼叫 `/public` 唯讀端點；`/admin` 是未來內網管理面，需由後端驗證身分與權限。
 
 ## 共通規則
 
