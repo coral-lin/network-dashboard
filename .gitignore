@@ -31,3 +31,15 @@ js/services/*
 !js/components/
 js/components/*
 !js/components/render-dashboard.js
+
+# Public JSON contract tests and the directly related documentation/report.
+!tests/
+tests/*
+!tests/public-data-adapter.test.mjs
+!docs/
+docs/*
+!docs/api-contract.md
+!docs/architecture.md
+!docs/data-dictionary.md
+!docs/development-roadmap.md
+!前端更新回報_20261209.md

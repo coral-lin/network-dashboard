@@ -2,7 +2,7 @@ import { PUBLIC_STATUS_LABELS } from "../services/github-status-adapter.js";
 
 const INCIDENT_LIST_LIMIT = 15;
 const incidentListState = { items: [], expanded: false };
-const incidentUpdateListState = { items: [], expanded: false };
+const incidentUpdateListState = { items: [], incidents: [], expanded: false };
 let listToggleListenersBound = false;
 
 const taipeiDateTime = new Intl.DateTimeFormat("zh-TW", {
@@ -15,15 +15,11 @@ const taipeiDateTime = new Intl.DateTimeFormat("zh-TW", {
   second: "2-digit",
 });
 
-const taipeiClock = new Intl.DateTimeFormat("zh-TW", {
-  timeZone: "Asia/Taipei",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
+const taipeiClock = taipeiDateTime;
+
+function statusLabel(labels, status, fallback = "未知") {
+  return Object.prototype.hasOwnProperty.call(labels, status) ? labels[status] : fallback;
+}
 
 function requiredElement(selector) {
   const element = document.querySelector(selector);
@@ -31,7 +27,7 @@ function requiredElement(selector) {
   return element;
 }
 
-function formatTime(value) {
+export function formatTime(value) {
   if (!value) return "無資料";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "時間格式無效" : taipeiDateTime.format(date);
@@ -50,6 +46,30 @@ function appendField(container, label, value) {
   container.append(field);
 }
 
+function appendTimeField(container, label, value) {
+  const field = document.createElement("div");
+  field.className = "detail-field";
+  const fieldLabel = document.createElement("span");
+  fieldLabel.className = "detail-label";
+  fieldLabel.textContent = label;
+  const fieldValue = document.createElement("time");
+  fieldValue.className = "detail-value";
+  if (value) fieldValue.dateTime = value;
+  fieldValue.textContent = formatTime(value);
+  field.append(fieldLabel, fieldValue);
+  container.append(field);
+}
+
+function appendStatusField(container, label, value, className) {
+  const field = document.createElement("div");
+  field.className = "detail-field";
+  const fieldLabel = document.createElement("span");
+  fieldLabel.className = "detail-label";
+  fieldLabel.textContent = label;
+  field.append(fieldLabel, createStatusPill(value, className));
+  container.append(field);
+}
+
 function createStatusPill(label, className = "status-unknown") {
   const pill = document.createElement("span");
   pill.className = `status-pill ${className}`;
@@ -57,26 +77,62 @@ function createStatusPill(label, className = "status-unknown") {
   return pill;
 }
 
+export function getOverallStatusClass(status) {
+  if (status === "operational") return "status-operational";
+  if (status === "degraded") return "status-degraded";
+  if (status === "major_outage") return "status-critical";
+  return "status-unknown";
+}
+
+export function getCollectionStatusClass(status) {
+  if (status === "success") return "status-operational";
+  if (status === "failed") return "status-critical";
+  return "status-unknown";
+}
+
+export function getFreshnessStatusClass(status) {
+  if (status === "fresh") return "status-operational";
+  if (status === "stale") return "status-degraded";
+  return "status-unknown";
+}
+
+export function getExternalIndicatorClass(indicator) {
+  if (indicator === "none") return "status-operational";
+  if (indicator === "minor") return "status-degraded";
+  if (indicator === "major" || indicator === "critical") return "status-critical";
+  if (indicator === "maintenance") return "status-maintenance";
+  return "status-unknown";
+}
+
+export function getIncidentStatusClass(status) {
+  if (status === "resolved") return "status-operational";
+  if (status === "investigating" || status === "identified" || status === "monitoring") return "status-degraded";
+  return "status-unknown";
+}
+
+export function getServiceStatusClass(status) {
+  if (status === "operational") return "status-operational";
+  if (status === "degraded_performance") return "status-degraded";
+  if (status === "partial_outage" || status === "major_outage") return "status-critical";
+  if (status === "under_maintenance") return "status-maintenance";
+  return "status-unknown";
+}
+
 function renderSummary(summary) {
-  const overall = summary.overallStatus === "operational"
-    ? "正常"
-    : summary.overallStatus === "degraded"
-      ? "效能或部分異常"
-      : summary.overallStatus === "major"
-        ? "重大異常"
-        : summary.overallStatus === "under_maintenance"
-          ? "維護中"
-          : "未知";
-  requiredElement("#overall-status").textContent = overall;
+  const overallStatus = requiredElement("#overall-status");
+  overallStatus.textContent = statusLabel(PUBLIC_STATUS_LABELS.overall, summary.overallStatus);
+  overallStatus.className = `status-pill overall-status ${getOverallStatusClass(summary.overallStatus)}`;
   requiredElement("#source-count").textContent = String(summary.sourceCount);
-  requiredElement("#source-count-note").textContent =
-    `${summary.freshSourceCount} 新鮮 · ${summary.staleSourceCount} 過期 · ${summary.failedSourceCount} 收集失敗 · ${summary.noDataSourceCount} 尚無資料`;
+  requiredElement("#fresh-source-count").textContent = String(summary.freshSourceCount);
+  requiredElement("#stale-source-count").textContent = String(summary.staleSourceCount);
+  requiredElement("#failed-source-count").textContent = String(summary.failedSourceCount);
+  requiredElement("#no-data-source-count").textContent = String(summary.noDataSourceCount);
   requiredElement("#healthy-service-count").textContent = String(summary.healthyServiceCount);
   requiredElement("#service-count-note").textContent =
-    `${summary.healthyServiceCount} 正常 · ${summary.degradedServiceCount} 異常`;
+    `異常服務：${summary.degradedServiceCount}`;
   requiredElement("#major-event-count").textContent = String(summary.majorIncidentCount);
   requiredElement("#summary-generated-at").textContent =
-    `摘要時間：${formatTime(summary.generatedAt)}`;
+    `摘要產生時間：${formatTime(summary.generatedAt)}`;
 }
 
 function renderSources(sources) {
@@ -98,20 +154,32 @@ function renderSources(sources) {
     const name = document.createElement("h3");
     name.className = "source-name";
     name.textContent = source.sourceName;
-    const freshnessLabel = PUBLIC_STATUS_LABELS.freshness[source.freshnessStatus] || "新鮮度未知";
-    const collectionLabel = PUBLIC_STATUS_LABELS.collection[source.collectionStatus] || "收集狀態未知";
+    const freshnessLabel = statusLabel(PUBLIC_STATUS_LABELS.freshness, source.freshnessStatus, "新鮮度未知");
+    const collectionLabel = statusLabel(PUBLIC_STATUS_LABELS.collection, source.collectionStatus, "收集狀態未知");
+    const indicatorValue = source.externalStatus.indicator || "unknown";
+    const indicatorLabel = statusLabel(PUBLIC_STATUS_LABELS.externalIndicator, indicatorValue);
+    const statusBadges = document.createElement("div");
+    statusBadges.className = "source-badges";
+    statusBadges.append(
+      createStatusPill(collectionLabel, getCollectionStatusClass(source.collectionStatus)),
+      createStatusPill(freshnessLabel, getFreshnessStatusClass(source.freshnessStatus)),
+    );
     heading.append(
       name,
-      createStatusPill(freshnessLabel, source.freshnessStatus === "fresh" ? "status-operational" : "status-unknown"),
+      statusBadges,
     );
     card.append(heading);
 
     const details = document.createElement("div");
     details.className = "source-details";
-    appendField(details, "收集狀態", collectionLabel);
-    appendField(details, "最後嘗試", formatTime(source.lastAttemptAt));
-    appendField(details, "最近成功", formatTime(source.lastSuccessAt));
-    appendField(details, "外部 indicator", source.externalStatus.indicator);
+    appendTimeField(details, "上次收集嘗試時間", source.lastAttemptAt);
+    appendTimeField(details, "上次成功收集時間", source.lastSuccessAt);
+    appendStatusField(
+      details,
+      "外部服務 indicator",
+      `${indicatorValue}（${indicatorLabel}）`,
+      getExternalIndicatorClass(indicatorValue),
+    );
     appendField(details, "外部狀態描述", source.externalStatus.description);
     card.append(details);
 
@@ -142,20 +210,16 @@ function renderServices(services) {
     const name = document.createElement("span");
     name.className = "service-name";
     name.textContent = service.serviceName;
-    const statusLabel = PUBLIC_STATUS_LABELS.service[service.status] || "未知";
-    const statusClass = service.status === "operational"
-      ? "status-operational"
-      : service.status === "unknown"
-        ? "status-unknown"
-        : "status-degraded";
+    const serviceLabel = statusLabel(PUBLIC_STATUS_LABELS.service, service.status);
+    const statusClass = getServiceStatusClass(service.status);
     const description = document.createElement("p");
     description.className = "service-description";
     description.textContent = service.description || "無服務描述";
-    const updated = document.createElement("time");
-    updated.className = "service-updated";
-    if (service.updatedAt) updated.dateTime = service.updatedAt;
-    updated.textContent = `更新：${formatTime(service.updatedAt)}${service.collectedAt ? ` · 收集：${formatTime(service.collectedAt)}` : ""}`;
-    item.append(name, createStatusPill(statusLabel, statusClass), description, updated);
+    const timestamps = document.createElement("div");
+    timestamps.className = "service-timestamps";
+    appendTimeField(timestamps, "外部服務更新時間", service.updatedAt);
+    appendTimeField(timestamps, "本系統收集時間", service.collectedAt);
+    item.append(name, createStatusPill(serviceLabel, statusClass), description, timestamps);
     list.append(item);
   }
 }
@@ -201,24 +265,43 @@ function renderIncidents(incidents) {
     } else {
       title.textContent = incident.name;
     }
-    const details = document.createElement("p");
-    details.className = "incident-description";
-    details.textContent = `impact：${incident.impact} · status：${incident.status}`;
-    content.append(title, details);
+    const incidentStates = document.createElement("div");
+    incidentStates.className = "incident-states";
+    const incidentStatus = statusLabel(PUBLIC_STATUS_LABELS.incidentStatus, incident.status, incident.status || "未知");
+    const incidentImpact = statusLabel(PUBLIC_STATUS_LABELS.incidentImpact, incident.impact, incident.impact || "未知");
+    const lifecycle = incident.resolvedAt ? "已結案" : "進行中";
+    incidentStates.append(
+      createStatusPill(`事件狀況：${incidentStatus}`, getIncidentStatusClass(incident.status)),
+      createStatusPill(
+        `影響程度：${incidentImpact}`,
+        incident.impact === "none"
+          ? "status-operational"
+          : incident.impact === "minor"
+            ? "status-degraded"
+            : incident.impact === "major" || incident.impact === "critical"
+              ? "status-critical"
+              : "status-unknown",
+      ),
+      createStatusPill(`生命週期：${lifecycle}`, incident.resolvedAt ? "status-operational" : "status-degraded"),
+    );
+    content.append(title, incidentStates);
 
     const meta = document.createElement("div");
     meta.className = "incident-meta";
-    appendField(meta, "建立", formatTime(incident.createdAt));
-    appendField(meta, "更新", formatTime(incident.updatedAt));
-    appendField(meta, "結案", formatTime(incident.resolvedAt));
+    appendTimeField(meta, "事件建立時間", incident.createdAt);
+    appendTimeField(meta, "事件更新時間", incident.updatedAt);
+    appendTimeField(meta, "結案時間", incident.resolvedAt);
+    appendTimeField(meta, "本系統收集時間", incident.collectedAt);
     item.append(indicator, content, meta);
     list.append(item);
   }
 }
 
-function renderIncidentUpdates(updates) {
+function renderIncidentUpdates(updates, incidents) {
   const list = requiredElement("#incident-update-list");
   incidentUpdateListState.items = updates;
+  incidentUpdateListState.incidents = incidents;
+  const incidentNames = new Map(incidents.map((incident) => [incident.incidentId, incident.name]));
   list.replaceChildren();
   const count = requiredElement("#incident-update-count");
   const toggleButton = requiredElement("#incident-update-toggle-button");
@@ -243,15 +326,17 @@ function renderIncidentUpdates(updates) {
     item.className = "incident-update-item";
     const title = document.createElement("h3");
     title.className = "incident-update-title";
-    title.textContent = update.incidentName;
+    title.textContent = incidentNames.get(update.incidentId) || "未知事件";
     const body = document.createElement("p");
     body.className = "incident-update-body";
     body.textContent = update.body || "無更新內容";
     const meta = document.createElement("div");
     meta.className = "incident-update-meta";
-    appendField(meta, "狀態", update.status);
-    appendField(meta, "顯示時間", formatTime(update.displayAt || update.createdAt));
-    appendField(meta, "建立時間", formatTime(update.createdAt));
+    const updateStatus = statusLabel(PUBLIC_STATUS_LABELS.incidentStatus, update.status, update.status || "未知");
+    appendField(meta, "更新狀態", updateStatus);
+    appendTimeField(meta, "事件更新時間", update.displayAt || update.createdAt);
+    appendTimeField(meta, "更新建立時間", update.createdAt);
+    appendTimeField(meta, "本系統收集時間", update.collectedAt);
     item.append(title, body, meta);
     list.append(item);
   }
@@ -265,7 +350,7 @@ function bindListToggleButtons() {
   });
   requiredElement("#incident-update-toggle-button").addEventListener("click", () => {
     incidentUpdateListState.expanded = !incidentUpdateListState.expanded;
-    renderIncidentUpdates(incidentUpdateListState.items);
+    renderIncidentUpdates(incidentUpdateListState.items, incidentUpdateListState.incidents);
   });
   listToggleListenersBound = true;
 }
@@ -287,11 +372,11 @@ export function renderDashboard(data) {
   renderSources(data.sources);
   renderServices(data.services);
   renderIncidents(data.incidents);
-  renderIncidentUpdates(data.incidentUpdates);
+  renderIncidentUpdates(data.incidentUpdates, data.incidents);
   requiredElement("#data-source").textContent = data.sourceLabel || "公開唯讀資料";
   requiredElement("#dashboard-error").hidden = true;
   requiredElement("#dashboard-message").textContent =
-    `資料已載入；來源資料更新摘要：${formatTime(data.summary.generatedAt)}。`;
+    `公開資料已載入；摘要產生時間：${formatTime(data.summary.generatedAt)}。`;
 }
 
 export function renderSourceNotConfigured() {
@@ -301,12 +386,20 @@ export function renderSourceNotConfigured() {
   requiredElement("#dashboard-error").hidden = true;
   requiredElement("#dashboard-message").textContent = "公開資料來源尚未設定";
   requiredElement("#overall-status").textContent = "未知";
+  requiredElement("#overall-status").className = "status-pill overall-status status-unknown";
   requiredElement("#source-count").textContent = "—";
+  for (const selector of [
+    "#fresh-source-count",
+    "#stale-source-count",
+    "#failed-source-count",
+    "#no-data-source-count",
+  ]) {
+    requiredElement(selector).textContent = "—";
+  }
   requiredElement("#healthy-service-count").textContent = "—";
   requiredElement("#major-event-count").textContent = "—";
-  requiredElement("#source-count-note").textContent = "尚無公開資料";
-  requiredElement("#service-count-note").textContent = "尚無公開資料";
-  requiredElement("#summary-generated-at").textContent = "摘要時間：無資料";
+  requiredElement("#service-count-note").textContent = "異常服務：—";
+  requiredElement("#summary-generated-at").textContent = "摘要產生時間：無資料";
   for (const [selector, text] of [
     ["#source-list", "目前沒有資料來源紀錄。"],
     ["#service-list", "目前沒有可顯示的 GitHub Status 服務資料。"],
@@ -319,7 +412,7 @@ export function renderSourceNotConfigured() {
     element.append(empty);
   }
   renderIncidents([]);
-  renderIncidentUpdates([]);
+  renderIncidentUpdates([], []);
   requiredElement("#data-source").textContent = "尚未設定公開資料來源";
 }
 

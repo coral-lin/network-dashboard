@@ -8,10 +8,38 @@ const SERVICE_STATUS_LABELS = {
   under_maintenance: "維護中",
   unknown: "未知",
 };
+const OVERALL_STATUS_LABELS = {
+  operational: "正常",
+  degraded: "效能或部分異常",
+  major_outage: "重大中斷",
+  unknown: "未知",
+};
+const EXTERNAL_INDICATOR_LABELS = {
+  none: "正常",
+  minor: "輕微影響",
+  major: "重大影響",
+  critical: "嚴重影響",
+  maintenance: "維護中",
+  unknown: "未知",
+};
+const INCIDENT_STATUS_LABELS = {
+  investigating: "調查中",
+  identified: "已確認原因",
+  monitoring: "監控中",
+  resolved: "已解決",
+  unknown: "未知",
+};
+const INCIDENT_IMPACT_LABELS = {
+  none: "無影響",
+  minor: "輕微",
+  major: "重大",
+  critical: "嚴重",
+  unknown: "未知",
+};
 
 export function isValidISO8601(value) {
   if (typeof value !== "string") return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-]\d{2}:?\d{2})?$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-]\d{2}:?\d{2})$/.exec(value);
   if (!match) return false;
   const [, yearText, monthText, dayText, hourText, minuteText, secondText] = match;
   const year = Number(yearText);
@@ -48,9 +76,13 @@ function requireArray(value, name) {
   return value;
 }
 
+function hasOwn(object, key) {
+  return Object.prototype.hasOwnProperty.call(object, key);
+}
+
 function normalizeList(payload, key) {
   const value = payload[key];
-  return requireArray(value ?? [], key);
+  return requireArray(value, key);
 }
 
 function normalizeExternalStatus(value) {
@@ -72,11 +104,25 @@ function normalizeExternalStatus(value) {
 }
 
 function normalizeServiceStatus(value) {
-  return typeof value === "string" && SERVICE_STATUS_LABELS[value] ? value : "unknown";
+  return typeof value === "string" && hasOwn(SERVICE_STATUS_LABELS, value) ? value : "unknown";
+}
+
+function normalizeOverallStatus(value) {
+  return typeof value === "string" && hasOwn(OVERALL_STATUS_LABELS, value) ? value : "unknown";
+}
+
+function safeHttpsUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 export function normalizePublicData(payload) {
-  const root = payload?.data && typeof payload.data === "object" ? payload.data : payload;
+  const root = payload;
   requireObject(root, "公開資料");
 
   const summary = requireObject(root.summary, "summary");
@@ -100,8 +146,7 @@ export function normalizePublicData(payload) {
     healthyServiceCount: safeCount(summary.healthyServiceCount, "summary.healthyServiceCount"),
     degradedServiceCount: safeCount(summary.degradedServiceCount, "summary.degradedServiceCount"),
     majorIncidentCount: safeCount(summary.majorIncidentCount, "summary.majorIncidentCount"),
-    overallStatus: typeof summary.overallStatus === "string" && summary.overallStatus.trim()
-      ? summary.overallStatus.trim() : "unknown",
+    overallStatus: normalizeOverallStatus(summary.overallStatus),
   };
 
   const sources = normalizeList(root, "sources").map((record, index) => {
@@ -144,7 +189,7 @@ export function normalizePublicData(payload) {
       sourceId: safeText(record.sourceId),
       externalIncidentId: safeText(record.externalIncidentId),
       name: safeText(record.name) || "未命名事件",
-      shortlink: typeof record.shortlink === "string" && /^https:\/\//i.test(record.shortlink) ? record.shortlink : null,
+      shortlink: safeHttpsUrl(record.shortlink),
       status: typeof record.status === "string" && record.status.trim() ? record.status.trim() : "unknown",
       impact: typeof record.impact === "string" && record.impact.trim() ? record.impact.trim() : "unknown",
       createdAt: nullableDate(record.createdAt),
@@ -158,15 +203,12 @@ export function normalizePublicData(payload) {
     return Date.parse(b.createdAt) - Date.parse(a.createdAt);
   });
 
-  const incidentsById = new Map(incidents.map((incident) => [incident.incidentId, incident]));
   const incidentUpdates = normalizeList(root, "incidentUpdates").map((record, index) => {
     requireObject(record, `incidentUpdates[${index}]`);
-    const incident = incidentsById.get(safeText(record.incidentId));
     return {
       updateId: safeText(record.updateId),
       sourceId: safeText(record.sourceId),
       incidentId: safeText(record.incidentId),
-      incidentName: incident?.name || "未知事件",
       externalUpdateId: safeText(record.externalUpdateId),
       status: typeof record.status === "string" && record.status.trim() ? record.status.trim() : "unknown",
       body: safeText(record.body),
@@ -189,4 +231,8 @@ export const PUBLIC_STATUS_LABELS = {
   freshness: FRESHNESS_LABELS,
   collection: COLLECTION_LABELS,
   service: SERVICE_STATUS_LABELS,
+  overall: OVERALL_STATUS_LABELS,
+  externalIndicator: EXTERNAL_INDICATOR_LABELS,
+  incidentStatus: INCIDENT_STATUS_LABELS,
+  incidentImpact: INCIDENT_IMPACT_LABELS,
 };

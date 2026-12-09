@@ -36,7 +36,7 @@
           <div class="intro-actions">
             <div class="clock-block">
               <time id="browser-clock" class="browser-clock">—</time>
-              <span>Asia/Taipei</span>
+              <span>瀏覽器目前時間 · Asia/Taipei</span>
             </div>
             <button id="refresh-button" class="refresh-button" type="button">
               <span aria-hidden="true">↻</span> 重新整理
@@ -54,17 +54,22 @@
           <article class="summary-card summary-card-primary">
             <div class="card-heading"><span>整體狀態</span><span class="metric-icon" aria-hidden="true">◎</span></div>
             <p class="summary-value"><span id="overall-status">未知</span></p>
-            <p id="summary-generated-at" class="summary-note">摘要時間：無資料</p>
+            <p id="summary-generated-at" class="summary-note">摘要產生時間：無資料</p>
           </article>
           <article class="summary-card">
             <div class="card-heading"><span>資料來源</span><span class="metric-icon" aria-hidden="true">⌁</span></div>
             <p class="summary-value"><span id="source-count">—</span><span class="summary-unit">個</span></p>
-            <p id="source-count-note" class="summary-note">來源資料統計</p>
+            <div class="summary-breakdown" aria-label="資料來源狀態數量">
+              <span>新鮮 <strong id="fresh-source-count">—</strong></span>
+              <span>過期 <strong id="stale-source-count">—</strong></span>
+              <span>收集失敗 <strong id="failed-source-count">—</strong></span>
+              <span>尚無資料 <strong id="no-data-source-count">—</strong></span>
+            </div>
           </article>
           <article class="summary-card">
             <div class="card-heading"><span>服務狀態</span><span class="metric-icon" aria-hidden="true">◌</span></div>
             <p class="summary-value"><span id="healthy-service-count">—</span><span class="summary-unit">正常</span></p>
-            <p id="service-count-note" class="summary-note">正常／異常服務數量</p>
+            <p id="service-count-note" class="summary-note">異常服務：—</p>
           </article>
           <article class="summary-card">
             <div class="card-heading"><span>待處理事件</span><span class="metric-icon" aria-hidden="true">!</span></div>
