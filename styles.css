@@ -100,6 +100,8 @@ h1 { margin-bottom: 0.45rem; font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight
 .refresh-button:disabled { cursor: wait; opacity: 0.65; }
 .refresh-button span { margin-right: 0.25rem; color: var(--copper); font-size: 1.1rem; }
 .dashboard-message { min-height: 1.3rem; margin: -0.75rem 0 0.8rem; color: var(--text-subtle); font-size: 0.75rem; }
+.dashboard-cache-status { margin: -0.55rem 0 0.8rem; padding: 0.65rem 0.8rem; border: 1px solid rgb(201 135 88 / 38%); border-radius: 8px; color: var(--text-muted); background: rgb(201 135 88 / 7%); font-size: 0.75rem; }
+.dashboard-cache-status[hidden] { display: none; }
 .dashboard-error { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; padding: 0.9rem 1rem; border: 1px solid rgb(204 129 114 / 50%); border-radius: 10px; color: #f0c0b5; background: rgb(204 129 114 / 8%); }
 .dashboard-error p { margin: 0; }
 .text-button { padding: 0.25rem; border: 0; color: var(--copper); background: transparent; text-decoration: underline; cursor: pointer; }
@@ -117,7 +119,9 @@ h1 { margin-bottom: 0.45rem; font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight
 .summary-value { display: flex; align-items: baseline; gap: 0.35rem; margin: 0.65rem 0 0.15rem; font-size: 2rem; font-variant-numeric: tabular-nums; font-weight: 650; }
 .summary-unit { color: var(--text-muted); font-size: 0.82rem; font-weight: 450; }
 .summary-note { margin: 0; color: var(--text-subtle); font-size: 0.73rem; }
-.summary-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.32rem 0.65rem; margin-top: 0.3rem; color: var(--text-subtle); font-size: 0.7rem; }
+.summary-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.65rem; margin-top: 0.3rem; color: var(--text-subtle); font-size: 0.7rem; }
+.summary-breakdown-group { display: flex; flex-wrap: wrap; align-content: start; gap: 0.22rem 0.55rem; }
+.summary-breakdown-title { flex-basis: 100%; color: var(--text-muted); font-size: 0.66rem; font-weight: 600; }
 .summary-breakdown strong { margin-left: 0.15rem; color: var(--text-muted); font-variant-numeric: tabular-nums; font-weight: 600; }
 .overall-status { padding: 0.28rem 0; font-size: 1.15rem; }
 .content-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr); gap: 1rem; margin-bottom: 1rem; }

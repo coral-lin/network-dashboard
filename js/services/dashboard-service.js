@@ -1,5 +1,8 @@
 import { normalizePublicData } from "./github-status-adapter.js";
 
+// 版本化快取鍵：未來資料結構改變時，可安全地改用新版本鍵。
+const DASHBOARD_CACHE_KEY = "network-dashboard.public-data.v1";
+
 export async function loadDashboardData(dataSource) {
   if (!dataSource || typeof dataSource.load !== "function") {
     throw new TypeError("公開資料來源未實作 load()。");
@@ -53,4 +56,49 @@ export function createPublicJsonDataSource(url) {
       }
     },
   };
+}
+
+
+/**
+ * 讀取上次成功取得的公開資料快取。
+ * 快取只保存已通過 normalizePublicData() 驗證的資料；不重新計算資料新鮮度。
+ */
+export function readDashboardCache() {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    const serialized = window.localStorage.getItem(DASHBOARD_CACHE_KEY);
+    if (!serialized) return null;
+
+    const cached = JSON.parse(serialized);
+    if (!cached || cached.version !== 1 || typeof cached.savedAt !== "string") return null;
+    if (!Number.isFinite(Date.parse(cached.savedAt))) return null;
+
+    const data = normalizePublicData(cached.data);
+    return {
+      data: { ...data, sourceLabel: "公開唯讀資料（瀏覽器快取）" },
+      savedAt: cached.savedAt,
+    };
+  } catch (error) {
+    // 儲存空間可能被停用、資料損毀或超出瀏覽器限制；不影響正式 API 讀取。
+    console.warn("讀取 Dashboard 快取失敗，將改讀正式公開資料：", error);
+    return null;
+  }
+}
+
+/** 保存最近一次成功正規化的公開資料；快取失敗不影響正式資料顯示。 */
+export function writeDashboardCache(data) {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return false;
+    const normalized = normalizePublicData(data);
+    const cache = {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      data: normalized,
+    };
+    window.localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify(cache));
+    return true;
+  } catch (error) {
+    console.warn("保存 Dashboard 快取失敗，不影響本次資料顯示：", error);
+    return false;
+  }
 }

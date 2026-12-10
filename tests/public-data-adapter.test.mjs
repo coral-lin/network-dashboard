@@ -4,7 +4,11 @@ import {
   normalizePublicData,
   PUBLIC_STATUS_LABELS,
 } from "../js/services/github-status-adapter.js";
-import { createPublicJsonDataSource } from "../js/services/dashboard-service.js";
+import {
+  createPublicJsonDataSource,
+  readDashboardCache,
+  writeDashboardCache,
+} from "../js/services/dashboard-service.js";
 import {
   formatTime,
   getCollectionStatusClass,
@@ -423,10 +427,29 @@ assert.equal(isValidISO8601("2026-12-05T05:00:00"), false);
 assert.match(formatTime("2026-12-05T05:00:00Z"), /2026\/12\/05.*下午01:00:00/);
 assert.equal(formatTime(null), "無資料");
 
+const localStorageValues = new Map();
 globalThis.window = {
   setTimeout: globalThis.setTimeout,
   clearTimeout: globalThis.clearTimeout,
+  localStorage: {
+    getItem(key) { return localStorageValues.has(key) ? localStorageValues.get(key) : null; },
+    setItem(key, value) { localStorageValues.set(key, String(value)); },
+    removeItem(key) { localStorageValues.delete(key); },
+  },
 };
+assert.equal(writeDashboardCache(normalized), true);
+const cached = readDashboardCache();
+assert.ok(cached);
+assert.equal(cached.data.summary.summaryId, normalized.summary.summaryId);
+assert.equal(cached.data.sources.length, normalized.sources.length);
+assert.equal(cached.data.sourceLabel, "公開唯讀資料（瀏覽器快取）");
+assert.ok(Number.isFinite(Date.parse(cached.savedAt)));
+localStorageValues.set("network-dashboard.public-data.v1", "{invalid-json");
+const originalWarn = console.warn;
+console.warn = () => {};
+assert.equal(readDashboardCache(), null);
+console.warn = originalWarn;
+localStorageValues.clear();
 globalThis.fetch = async () => { throw new Error("network unavailable"); };
 const failedSource = createPublicJsonDataSource("https://example.invalid/public-status.json");
 await assert.rejects(failedSource.load(), /network unavailable|公開資料讀取/);

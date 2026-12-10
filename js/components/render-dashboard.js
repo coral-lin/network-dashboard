@@ -449,6 +449,31 @@ export function startBrowserClock() {
   window.setInterval(update, 1000);
 }
 
+export function setDashboardMessage(message) {
+  requiredElement("#dashboard-message").textContent = message || "";
+}
+
+export function renderDashboardCacheStatus(state, savedAt = null) {
+  const element = requiredElement("#dashboard-cache-status");
+  if (state === "live") {
+    element.hidden = true;
+    element.textContent = "";
+    return;
+  }
+
+  element.hidden = false;
+  if (state === "updating") {
+    const saved = savedAt ? `（上次保存：${formatTime(savedAt)}）` : "";
+    element.textContent = `目前保留上次畫面，正在背景更新最新資料${saved}。`;
+  } else if (state === "stale") {
+    const saved = savedAt ? `（快取保存時間：${formatTime(savedAt)}）` : "";
+    element.textContent = `最新資料讀取失敗；目前保留上次成功顯示的資料${saved}。`;
+  } else {
+    const formatted = savedAt ? formatTime(savedAt) : "時間未知";
+    element.textContent = `目前顯示瀏覽器快取資料（保存時間：${formatted}）；正在背景確認最新資料。`;
+  }
+}
+
 export function renderDashboard(data) {
   incidentListState.expanded = false;
   incidentUpdateListState.expanded = false;
@@ -460,8 +485,9 @@ export function renderDashboard(data) {
   renderIncidentUpdates(data.incidentUpdates, data.incidents);
   requiredElement("#data-source").textContent = data.sourceLabel || "公開唯讀資料";
   requiredElement("#dashboard-error").hidden = true;
-  requiredElement("#dashboard-message").textContent =
-    `公開資料已載入；摘要產生時間：${formatTime(data.summary.generatedAt)}。`;
+  requiredElement("#dashboard-message").textContent = data.sourceLabel?.includes("瀏覽器快取")
+    ? `目前顯示上次保存的資料；摘要產生時間：${formatTime(data.summary.generatedAt)}。`
+    : `公開資料已載入；摘要產生時間：${formatTime(data.summary.generatedAt)}。`;
 }
 
 export function renderSourceNotConfigured() {
@@ -513,5 +539,4 @@ export function setLoadingState(isLoading) {
   const button = requiredElement("#refresh-button");
   button.disabled = isLoading;
   button.setAttribute("aria-busy", String(isLoading));
-  if (isLoading) requiredElement("#dashboard-message").textContent = "正在載入公開資料…";
 }
