@@ -1,6 +1,6 @@
 import { PUBLIC_STATUS_LABELS } from "../services/github-status-adapter.js";
 
-const INCIDENT_LIST_LIMIT = 15;
+const INCIDENT_LIST_LIMIT = 5;
 const incidentListState = { items: [], expanded: false };
 const incidentUpdateListState = { items: [], incidents: [], expanded: false };
 let listToggleListenersBound = false;
