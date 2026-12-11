@@ -121,6 +121,67 @@ function safeHttpsUrl(value) {
   }
 }
 
+function normalizeWeather(value) {
+  // 舊版公開 JSON 尚未包含 weather 時，維持相容並顯示尚無氣象資料。
+  if (value === undefined) {
+    return { status: "no_data", sourceId: "cwa_weather", location: "", collectedAt: null, items: [] };
+  }
+
+  requireObject(value, "weather");
+  const status = ["available", "no_data", "unavailable"].includes(value.status)
+    ? value.status : "unavailable";
+  const sourceId = safeText(value.sourceId);
+  const collectedAt = nullableDate(value.collectedAt);
+  const items = requireArray(value.items, "weather.items").map((record, index) => {
+    requireObject(record, `weather.items[${index}]`);
+
+    const forecastAt = nullableDate(record.forecastAt);
+    const forecastEndAt = nullableDate(record.forecastEndAt);
+    const numberOrNull = (raw, min, max = Number.POSITIVE_INFINITY) => {
+      if (raw === null || raw === undefined || raw === "") return null;
+      if (typeof raw !== "number" || !Number.isFinite(raw) || raw < min || raw > max) return null;
+      return raw;
+    };
+
+    const temperatureC = numberOrNull(record.temperatureC, -90, 65);
+    const relativeHumidityPct = numberOrNull(record.relativeHumidityPct, 0, 100);
+    const precipitationProbabilityPct = numberOrNull(record.precipitationProbabilityPct, 0, 100);
+    const windSpeedKmh = numberOrNull(record.windSpeedKmh, 0);
+    const weatherDescription = safeText(record.weatherDescription).trim();
+    let dataQuality = record.dataQuality === "complete" || record.dataQuality === "partial"
+      ? record.dataQuality : "partial";
+    if ([temperatureC, relativeHumidityPct, precipitationProbabilityPct, windSpeedKmh]
+      .some((number) => number === null) || !weatherDescription) {
+      dataQuality = "partial";
+    }
+
+    return {
+      forecastAt,
+      forecastEndAt,
+      temperatureC,
+      relativeHumidityPct,
+      precipitationProbabilityPct,
+      windSpeedKmh,
+      weatherDescription,
+      dataQuality,
+      freshnessStatus: ["fresh", "stale", "no_data"].includes(record.freshnessStatus)
+        ? record.freshnessStatus : "unknown",
+    };
+  }).filter((item) => (
+    sourceId === "cwa_weather" && item.forecastAt && item.forecastEndAt &&
+    Date.parse(item.forecastEndAt) > Date.parse(item.forecastAt)
+  )).sort((a, b) => Date.parse(a.forecastAt) - Date.parse(b.forecastAt));
+
+  const safeItems = status === "available" && sourceId === "cwa_weather" ? items : [];
+  return {
+    status: status === "available" && safeItems.length === 0 ? "no_data" : status,
+    sourceId: "cwa_weather",
+    location: safeText(value.location),
+    collectedAt,
+    items: safeItems,
+  };
+}
+
 function normalizeMetrics(value) {
   // 部署順序允許前端先更新；尚未更新的後端 V1 沒有 metrics 時視為尚無資料。
   if (value === undefined) return { status: "no_data", items: [] };
@@ -274,8 +335,9 @@ export function normalizePublicData(payload) {
   });
 
   const metrics = normalizeMetrics(root.metrics);
+  const weather = normalizeWeather(root.weather);
 
-  return { summary: normalizedSummary, sources, metrics, services, incidents, incidentUpdates };
+  return { summary: normalizedSummary, sources, metrics, weather, services, incidents, incidentUpdates };
 }
 
 export const PUBLIC_STATUS_LABELS = {
