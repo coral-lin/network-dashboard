@@ -354,10 +354,34 @@ function renderCwaWeather(card, weather) {
 
   const summaryEnd = summaryItem ? Date.parse(summaryItem.forecastEndAt) : Date.now();
   const futureItems = weather.items.filter((item) => Date.parse(item.forecastAt) >= summaryEnd);
+
+  // 只呈現台灣時區今天起算的三個日曆日；日期判斷不依賴瀏覽器本地時區。
+  const todayKey = taipeiDateKey(new Date());
+  const todayUtc = new Date(`${todayKey}T00:00:00Z`);
+  const tomorrowUtc = new Date(todayUtc.getTime() + 24 * 60 * 60 * 1000);
+  const thirdDayUtc = new Date(todayUtc.getTime() + 2 * 24 * 60 * 60 * 1000);
+  const tomorrowKey = tomorrowUtc.toISOString().slice(0, 10);
+  const thirdDayKey = thirdDayUtc.toISOString().slice(0, 10);
+  const summaryEnd = summaryItem ? Date.parse(summaryItem.forecastEndAt) : Date.now();
+
+  const summaryCoversToday = Boolean(summaryItem) && (
+    taipeiDateKey(summaryItem.forecastAt) === todayKey ||
+    taipeiDateKey(summaryItem.forecastEndAt) === todayKey
+  );
+
+  const firstForecastDateKey = summaryCoversToday ? tomorrowKey : todayKey;
+
+  const futureItems = weather.items.filter((item) => {
+    const forecastStart = Date.parse(item.forecastAt);
+    if (!Number.isFinite(forecastStart) || forecastStart < summaryEnd) return false;
+
+  const forecastDateKey = taipeiDateKey(item.forecastAt);
+  return forecastDateKey >= firstForecastDateKey && forecastDateKey <= thirdDayKey;
+});
   const forecastSection = document.createElement("div");
   forecastSection.className = "weather-forecast-section";
   const forecastTitle = document.createElement("h5");
-  forecastTitle.textContent = "後續一週預報";
+  forecastTitle.textContent = "未來三天預報";
   forecastSection.append(forecastTitle);
   if (futureItems.length === 0) {
     const message = document.createElement("p");
