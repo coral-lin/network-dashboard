@@ -199,6 +199,24 @@ h2 { margin-bottom: 0; font-size: 1.12rem; font-weight: 620; }
 .detail-label { color: var(--text-subtle); font-size: 0.68rem; }
 .detail-value { color: var(--text-muted); font-size: 0.76rem; overflow-wrap: anywhere; }
 .source-error { margin: 0.75rem 0 0; color: #f0c0b5; font-size: 0.72rem; }
+.cwa-weather { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--gold-soft); }
+.weather-section-heading, .weather-card-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0.55rem; }
+.weather-section-heading h4, .weather-forecast-section h5, .weather-card-heading h5 { margin: 0; color: var(--text); font-size: 0.86rem; }
+.weather-location, .weather-period, .weather-collected-at { color: var(--text-subtle); font-size: 0.7rem; }
+.weather-summary { margin-top: 0.7rem; padding: 0.85rem; border: 1px solid var(--gold-soft); border-radius: 10px; background: rgb(23 44 45 / 55%); }
+.weather-period { margin: 0.4rem 0 0; line-height: 1.5; }
+.weather-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.weather-metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; margin-top: 0.7rem; }
+.weather-metric { display: grid; gap: 0.22rem; min-width: 0; padding: 0.55rem; border-radius: 8px; background: rgb(255 255 255 / 3%); }
+.weather-metric-label { color: var(--text-subtle); font-size: 0.65rem; }
+.weather-metric-value { color: var(--text); font-size: 0.83rem; overflow-wrap: anywhere; }
+.weather-description { margin: 0.7rem 0 0; color: var(--text-muted); font-size: 0.74rem; line-height: 1.6; overflow-wrap: anywhere; }
+.weather-forecast-section { margin-top: 0.9rem; }
+.weather-forecast-section h5 { margin-bottom: 0.55rem; }
+.weather-forecast-list { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+.weather-forecast-item { min-width: 0; padding: 0.75rem; border: 1px solid var(--gold-soft); border-radius: 9px; background: rgb(23 44 45 / 32%); }
+.weather-forecast-item .weather-period { margin: 0; color: var(--text-muted); }
+.weather-collected-at { margin: 0.7rem 0 0; }
 .status-operational { color: var(--green-bright); }
 .status-degraded { color: var(--amber); }
 .service-updated { grid-column: 1 / -1; color: var(--text-subtle); font-size: 0.68rem; }
@@ -258,6 +276,8 @@ h2 { margin-bottom: 0; font-size: 1.12rem; font-weight: 620; }
   .footer-meta { justify-items: start; text-align: left; }
   .clock-block { justify-items: start; }
   .source-details { grid-template-columns: 1fr; }
+  .weather-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .weather-card-heading { align-items: flex-start; }
   .service-timestamps { grid-template-columns: 1fr; }
   .incident-item, .incident-update-item { grid-template-columns: 10px minmax(0, 1fr); }
   .incident-meta, .incident-update-meta { grid-column: 2; }
