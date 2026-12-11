@@ -216,7 +216,193 @@ function renderRipeAtlasMetrics(card, metrics) {
   card.append(section);
 }
 
-function renderSources(sources, metrics) {
+const forecastDateFormatter = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short",
+});
+const forecastTimeFormatter = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+function formatForecastRange(startValue, endValue) {
+  const start = new Date(startValue);
+  const end = new Date(endValue);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "預報時間無效";
+  return `${forecastDateFormatter.format(start)} ${forecastTimeFormatter.format(start)} – ${forecastDateFormatter.format(end)} ${forecastTimeFormatter.format(end)}`;
+}
+
+function formatWeatherNumber(value, unit) {
+  if (value === null || !Number.isFinite(value)) return "無資料";
+  return `${new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 1 }).format(value)} ${unit}`;
+}
+
+function appendWeatherMetric(container, label, value, unit) {
+  const metric = document.createElement("div");
+  metric.className = "weather-metric";
+  const metricLabel = document.createElement("span");
+  metricLabel.className = "weather-metric-label";
+  metricLabel.textContent = label;
+  const metricValue = document.createElement("strong");
+  metricValue.className = "weather-metric-value";
+  metricValue.textContent = formatWeatherNumber(value, unit);
+  metric.append(metricLabel, metricValue);
+  container.append(metric);
+}
+
+function appendWeatherQuality(container, item) {
+  const quality = item.dataQuality === "complete" ? "資料完整" : "部分資料";
+  const qualityClass = item.dataQuality === "complete" ? "status-operational" : "status-degraded";
+  const freshness = statusLabel(PUBLIC_STATUS_LABELS.freshness, item.freshnessStatus, "新鮮度未知");
+  container.append(
+    createStatusPill(quality, qualityClass),
+    createStatusPill(freshness, getFreshnessStatusClass(item.freshnessStatus)),
+  );
+}
+
+function renderWeatherMetrics(container, item) {
+  const metrics = document.createElement("div");
+  metrics.className = "weather-metrics-grid";
+  appendWeatherMetric(metrics, "平均溫度", item.temperatureC, "°C");
+  appendWeatherMetric(metrics, "相對濕度", item.relativeHumidityPct, "%");
+  appendWeatherMetric(metrics, "降雨機率", item.precipitationProbabilityPct, "%");
+  appendWeatherMetric(metrics, "風速", item.windSpeedKmh, "km/h");
+  container.append(metrics);
+}
+
+function taipeiDateKey(value) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(value));
+  return parts.filter((part) => ["year", "month", "day"].includes(part.type))
+    .map((part) => part.value).join("-");
+}
+
+export function selectWeatherSummaryItem(items, now = new Date()) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
+  if (!Number.isFinite(nowMs)) return null;
+  const current = items.find((item) => (
+    Date.parse(item.forecastAt) <= nowMs && Date.parse(item.forecastEndAt) > nowMs
+  ));
+  if (current) return current;
+  return items.find((item) => Date.parse(item.forecastAt) > nowMs) || null;
+}
+
+function renderCwaWeather(card, weather) {
+  const section = document.createElement("section");
+  section.className = "cwa-weather";
+  const heading = document.createElement("div");
+  heading.className = "weather-section-heading";
+  const title = document.createElement("h4");
+  title.textContent = "CWA 天氣預報";
+  const location = document.createElement("span");
+  location.className = "weather-location";
+  location.textContent = weather.location || "預報地點未提供";
+  heading.append(title, location);
+  section.append(heading);
+
+  if (weather.status === "unavailable") {
+    const message = document.createElement("p");
+    message.className = "empty-state";
+    message.textContent = "氣象資料暫時無法讀取；資料來源收集狀態請以上方資訊為準。";
+    section.append(message);
+    card.append(section);
+    return;
+  }
+  if (weather.status !== "available" || weather.items.length === 0) {
+    const message = document.createElement("p");
+    message.className = "empty-state";
+    message.textContent = "目前尚無可顯示的 CWA 預報資料。";
+    section.append(message);
+    card.append(section);
+    return;
+  }
+
+  const summaryItem = selectWeatherSummaryItem(weather.items);
+  if (summaryItem) {
+    const summary = document.createElement("article");
+    summary.className = "weather-summary";
+    const summaryHeading = document.createElement("div");
+    summaryHeading.className = "weather-card-heading";
+    const summaryTitle = document.createElement("h5");
+    const todayKey = taipeiDateKey(new Date());
+    const summaryTouchesToday =
+      taipeiDateKey(summaryItem.forecastAt) === todayKey ||
+      taipeiDateKey(summaryItem.forecastEndAt) === todayKey;
+    summaryTitle.textContent = summaryTouchesToday ? "今日天氣摘要" : "下一個預報時段摘要";
+    const summaryBadges = document.createElement("div");
+    summaryBadges.className = "weather-badges";
+    appendWeatherQuality(summaryBadges, summaryItem);
+    summaryHeading.append(summaryTitle, summaryBadges);
+    const period = document.createElement("p");
+    period.className = "weather-period";
+    period.textContent = formatForecastRange(summaryItem.forecastAt, summaryItem.forecastEndAt);
+    summary.append(summaryHeading, period);
+    renderWeatherMetrics(summary, summaryItem);
+    if (summaryItem.weatherDescription) {
+      const description = document.createElement("p");
+      description.className = "weather-description";
+      description.textContent = summaryItem.weatherDescription;
+      summary.append(description);
+    }
+    section.append(summary);
+  } else {
+    const message = document.createElement("p");
+    message.className = "empty-state";
+    message.textContent = "目前沒有涵蓋現在或未來的預報區間。";
+    section.append(message);
+  }
+
+  const summaryEnd = summaryItem ? Date.parse(summaryItem.forecastEndAt) : Date.now();
+  const futureItems = weather.items.filter((item) => Date.parse(item.forecastAt) >= summaryEnd);
+  const forecastSection = document.createElement("div");
+  forecastSection.className = "weather-forecast-section";
+  const forecastTitle = document.createElement("h5");
+  forecastTitle.textContent = "後續一週預報";
+  forecastSection.append(forecastTitle);
+  if (futureItems.length === 0) {
+    const message = document.createElement("p");
+    message.className = "empty-state";
+    message.textContent = "目前沒有其他後續預報區間。";
+    forecastSection.append(message);
+  } else {
+    const list = document.createElement("ol");
+    list.className = "weather-forecast-list";
+    for (const item of futureItems) {
+      const entry = document.createElement("li");
+      entry.className = "weather-forecast-item";
+      const entryHeading = document.createElement("div");
+      entryHeading.className = "weather-card-heading";
+      const period = document.createElement("time");
+      period.className = "weather-period";
+      period.dateTime = item.forecastAt;
+      period.textContent = formatForecastRange(item.forecastAt, item.forecastEndAt);
+      const badges = document.createElement("div");
+      badges.className = "weather-badges";
+      appendWeatherQuality(badges, item);
+      entryHeading.append(period, badges);
+      entry.append(entryHeading);
+      renderWeatherMetrics(entry, item);
+      if (item.weatherDescription) {
+        const description = document.createElement("p");
+        description.className = "weather-description";
+        description.textContent = item.weatherDescription;
+        entry.append(description);
+      }
+      list.append(entry);
+    }
+    forecastSection.append(list);
+  }
+  section.append(forecastSection);
+  if (weather.collectedAt) {
+    const collected = document.createElement("p");
+    collected.className = "weather-collected-at";
+    collected.textContent = `氣象資料收集時間：${formatTime(weather.collectedAt)}`;
+    section.append(collected);
+  }
+  card.append(section);
+}
+
+function renderSources(sources, metrics, weather) {
   const container = requiredElement("#source-list");
   container.replaceChildren();
   if (sources.length === 0) {
@@ -266,6 +452,9 @@ function renderSources(sources, metrics) {
 
     if (source.sourceId === "ripe-atlas") {
       renderRipeAtlasMetrics(card, metrics);
+    }
+    if (source.sourceId === "cwa_weather") {
+      renderCwaWeather(card, weather);
     }
 
     if (source.errorSummary) {
@@ -479,7 +668,7 @@ export function renderDashboard(data) {
   incidentUpdateListState.expanded = false;
   bindListToggleButtons();
   renderSummary(data.summary);
-  renderSources(data.sources, data.metrics);
+  renderSources(data.sources, data.metrics, data.weather);
   renderServices(data.services);
   renderIncidents(data.incidents);
   renderIncidentUpdates(data.incidentUpdates, data.incidents);
