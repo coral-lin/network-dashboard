@@ -11,6 +11,7 @@ import {
 } from "../js/services/dashboard-service.js";
 import {
   formatTime,
+  selectWeatherSummaryItem,
   getCollectionStatusClass,
   getExternalIndicatorClass,
   getFreshnessStatusClass,
@@ -32,6 +33,33 @@ const valid = {
     degradedServiceCount: 0,
     majorIncidentCount: 0,
     overallStatus: "operational",
+  },
+  weather: {
+    status: "available",
+    sourceId: "cwa_weather",
+    location: "臺中市中區",
+    collectedAt: "2026-12-05T05:00:00Z",
+    items: [{
+      forecastAt: "2026-12-05T06:00:00Z",
+      forecastEndAt: "2026-12-05T18:00:00Z",
+      temperatureC: 23,
+      relativeHumidityPct: 82,
+      precipitationProbabilityPct: 30,
+      windSpeedKmh: 10.8,
+      weatherDescription: "多雲時陰短暫陣雨。",
+      dataQuality: "complete",
+      freshnessStatus: "fresh",
+    }, {
+      forecastAt: "2026-12-05T18:00:00Z",
+      forecastEndAt: "2026-12-06T06:00:00Z",
+      temperatureC: 20,
+      relativeHumidityPct: 88,
+      precipitationProbabilityPct: null,
+      windSpeedKmh: 10.8,
+      weatherDescription: "多雲時晴。",
+      dataQuality: "partial",
+      freshnessStatus: "fresh",
+    }],
   },
   metrics: {
     status: "available",
@@ -109,6 +137,7 @@ assert.deepEqual(Object.keys(normalized), [
   "summary",
   "sources",
   "metrics",
+  "weather",
   "services",
   "incidents",
   "incidentUpdates",
@@ -178,6 +207,37 @@ assert.equal(normalized.metrics.items.length, 2);
 assert.equal(normalized.metrics.items[0].dataQuality, "partial");
 assert.equal(normalized.metrics.items[0].valueNumber, 18.5);
 assert.equal(normalized.metrics.items[1].valueNumber, 0);
+assert.equal(normalized.weather.status, "available");
+assert.equal(normalized.weather.items.length, 2);
+assert.equal(normalized.weather.items[0].temperatureC, 23);
+assert.equal(normalized.weather.items[0].windSpeedKmh, 10.8);
+assert.equal(normalized.weather.items[1].precipitationProbabilityPct, null);
+assert.equal(normalized.weather.items[1].dataQuality, "partial");
+const zeroPrecipitation = normalizePublicData({
+  ...valid,
+  weather: {
+    ...valid.weather,
+    items: [{ ...valid.weather.items[0], precipitationProbabilityPct: 0 }],
+  },
+});
+assert.equal(zeroPrecipitation.weather.items[0].precipitationProbabilityPct, 0);
+assert.equal(
+  selectWeatherSummaryItem(normalized.weather.items, new Date("2026-12-05T07:00:00Z")),
+  normalized.weather.items[0],
+);
+assert.equal(
+  selectWeatherSummaryItem(normalized.weather.items, new Date("2026-12-05T19:00:00Z")),
+  normalized.weather.items[1],
+);
+assert.equal(selectWeatherSummaryItem([], new Date("2026-12-05T07:00:00Z")), null);
+const reverseWeather = normalizePublicData({
+  ...valid,
+  weather: { ...valid.weather, items: valid.weather.items.slice().reverse() },
+});
+assert.deepEqual(
+  reverseWeather.weather.items.map((item) => item.forecastAt),
+  valid.weather.items.map((item) => item.forecastAt),
+);
 assert.equal(normalized.incidents[0].shortlink, valid.incidents[0].shortlink);
 
 for (const [status, label] of [
@@ -279,8 +339,12 @@ assert.notEqual(
 
 const legacyPayload = { ...valid };
 delete legacyPayload.metrics;
+delete legacyPayload.weather;
 const legacyNormalized = normalizePublicData(legacyPayload);
 assert.deepEqual(legacyNormalized.metrics, { status: "no_data", items: [] });
+assert.deepEqual(legacyNormalized.weather, {
+  status: "no_data", sourceId: "cwa_weather", location: "", collectedAt: null, items: [],
+});
 
 const missingMetric = normalizePublicData({
   ...valid,
@@ -315,6 +379,38 @@ assert.equal(missingMetric.metrics.items[1].valueNumber, null);
 assert.equal(missingMetric.metrics.items[1].dataQuality, "invalid");
 assert.equal(missingMetric.metrics.items[1].freshnessStatus, "stale");
 assert.throws(() => normalizePublicData({ ...valid, metrics: { status: "available", items: null } }), /metrics.items 必須是陣列/);
+
+const weatherWithInvalidValues = normalizePublicData({
+  ...valid,
+  weather: {
+    ...valid.weather,
+    items: [{
+      ...valid.weather.items[0],
+      temperatureC: 99,
+      relativeHumidityPct: 101,
+      precipitationProbabilityPct: -1,
+      windSpeedKmh: -2,
+      forecastEndAt: "2026-12-05T05:00:00Z",
+    }, {
+      ...valid.weather.items[0],
+      precipitationProbabilityPct: null,
+      dataQuality: "partial",
+    }],
+  },
+});
+assert.equal(weatherWithInvalidValues.weather.items.length, 1);
+assert.equal(weatherWithInvalidValues.weather.items[0].precipitationProbabilityPct, null);
+assert.equal(weatherWithInvalidValues.weather.items[0].dataQuality, "partial");
+assert.throws(
+  () => normalizePublicData({ ...valid, weather: { status: "available", items: null } }),
+  /weather.items 必須是陣列/,
+);
+const unsupportedWeatherSource = normalizePublicData({
+  ...valid,
+  weather: { ...valid.weather, sourceId: "other-source" },
+});
+assert.equal(unsupportedWeatherSource.weather.status, "no_data");
+assert.equal(unsupportedWeatherSource.weather.items.length, 0);
 
 const empty = normalizePublicData({
   summary: {
