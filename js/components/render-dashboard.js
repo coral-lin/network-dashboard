@@ -351,10 +351,6 @@ function renderCwaWeather(card, weather) {
     message.textContent = "目前沒有涵蓋現在或未來的預報區間。";
     section.append(message);
   }
-
-  const summaryEnd = summaryItem ? Date.parse(summaryItem.forecastEndAt) : Date.now();
-  const futureItems = weather.items.filter((item) => Date.parse(item.forecastAt) >= summaryEnd);
-
   // 只呈現台灣時區今天起算的三個日曆日；日期判斷不依賴瀏覽器本地時區。
   const todayKey = taipeiDateKey(new Date());
   const todayUtc = new Date(`${todayKey}T00:00:00Z`);
